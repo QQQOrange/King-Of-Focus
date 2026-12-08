@@ -72,8 +72,13 @@ fun PageHeader(title: String, sub: String? = null) {
                 maxLines = if (expanded) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
                 onTextLayout = { r ->
-                    // 只在没收起时判断：展开后行数自然变多，别让它反过来把按钮撤掉
-                    if (!expanded && (r.hasVisualOverflow || r.lineCount > 2)) canExpand = true
+                    // 双向同步，不能只置 true。
+                    // 系统字号调小、或者进分屏后宽度变大，文字可能只占一行了 ——
+                    // 这时按钮必须跟着消失，否则会留下一个点了没反应的「展开」。
+                    // 展开状态下 lineCount 必然 > 2（本来就超两行才给的按钮），
+                    // 所以这里不会把按钮误撤掉。
+                    val over = r.hasVisualOverflow || r.lineCount > 2
+                    if (over != canExpand) canExpand = over
                 },
             )
             if (canExpand) {
