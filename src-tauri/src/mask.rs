@@ -170,11 +170,13 @@ pub fn stop_and_wait(timeout_ms: u64) -> bool {
 pub fn restore_on_exit() {
     unsafe {
         restore_demoted();
-        let list: Vec<(isize, bool)> = match RAISED_ANY.lock() {
+        let list: Vec<(isize, bool, u32)> = match RAISED_ANY.lock() {
             Ok(mut g) => std::mem::take(&mut *g),
             Err(_) => return,
         };
-        for (raw, was_topmost) in list {
+        // 还原干净了就把落盘的那份也删掉，否则下次启动会照着旧记录再还一遍
+        let _ = std::fs::remove_file(raised_path());
+        for (raw, was_topmost, _pid) in list {
             let h = raw as Hwnd;
             if IsWindow(h) == 0 || was_topmost {
                 continue;
@@ -1092,7 +1094,82 @@ struct Raised {
 ///
 /// `release_raised` 操作的是遮罩线程自己的 `Vec<Raised>`，线程没收尾就没人还原，
 /// 用户的播放器会永久钉在置顶带上。退出流程不依赖线程能跑完，直接照这张表还原。
-static RAISED_ANY: Mutex<Vec<(isize, bool)>> = Mutex::new(Vec::new());
+static RAISED_ANY: Mutex<Vec<(isize, bool, u32)>> = Mutex::new(Vec::new());
+
+/// 抬升记录落盘的位置。
+///
+/// 内存里的影子表只能救"正常退出"：进程被任务管理器结束、被守护重启、蓝屏，
+/// 用户的播放器/编辑器就永久挂在置顶带上了，而且下次启动时内存表是空的，
+/// 谁也不知道该还谁。所以把 (句柄, 原本是否置顶, pid) 落一份到磁盘，
+/// 下次启动替它们还原。
+fn raised_path() -> std::path::PathBuf {
+    crate::cfg::data_dir().join("raised.json")
+}
+
+/// 把当前抬升表写盘（每次表里有新增才调一次，窗口被抬起是低频事件）。
+fn persist_raised() {
+    let list: Vec<(isize, bool, u32)> = match RAISED_ANY.lock() {
+        Ok(g) => g.clone(),
+        Err(_) => return,
+    };
+    if list.is_empty() {
+        let _ = std::fs::remove_file(raised_path());
+        return;
+    }
+    let _ = std::fs::write(
+        raised_path(),
+        serde_json::to_string(&list).unwrap_or_default(),
+    );
+}
+
+/// 还原上次进程意外退出时残留的置顶窗口。
+///
+/// 只认"句柄仍然属于同一个 pid"——句柄号会被系统复用，照着旧号还原
+/// 有可能把另一个程序刚打开的窗口降级。宁可漏掉一个，也不要误伤。
+pub fn heal_stale_raised() {
+    let p = raised_path();
+    let Ok(s) = std::fs::read_to_string(&p) else {
+        return;
+    };
+    // 无论解析成败都先删掉：留着一个坏文件会让每次启动都白跑一遍
+    let _ = std::fs::remove_file(&p);
+    let Ok(list) = serde_json::from_str::<Vec<(isize, bool, u32)>>(&s) else {
+        return;
+    };
+    let mut healed = 0;
+    unsafe {
+        for (raw, was_topmost, pid) in list {
+            if was_topmost || raw == 0 {
+                continue;
+            }
+            let h = raw as Hwnd;
+            if IsWindow(h) == 0 || IsWindowVisible(h) == 0 {
+                continue;
+            }
+            let mut now_pid: u32 = 0;
+            GetWindowThreadProcessId(h, &mut now_pid);
+            if now_pid != pid {
+                continue;
+            }
+            SetWindowPos(
+                h,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            );
+            healed += 1;
+        }
+    }
+    if healed > 0 {
+        crate::logs::write(
+            "mask",
+            &format!("上次退出残留的 {healed} 个置顶窗口已还原"),
+        );
+    }
+}
 
 /// 把窗口提到遮罩之上（保持位置、大小、激活状态不变）。
 ///
@@ -1112,11 +1189,16 @@ unsafe fn ensure_above(h: Hwnd, raised: &mut Vec<Raised>) {
             raised.push(Raised { hwnd: h, was_topmost: false, pid });
             // 同时记一份到全局表：遮罩线程如果没能在退出前收尾（卡在某帧里、
             // 被强杀），退出流程还要靠它把别人的窗口层级还原回去。
+            let mut fresh = false;
             if let Ok(mut g) = RAISED_ANY.lock() {
                 let x = h as isize;
-                if !g.iter().any(|(y, _)| *y == x) {
-                    g.push((x, false));
+                if !g.iter().any(|(y, _, _)| *y == x) {
+                    g.push((x, false, pid));
+                    fresh = true;
                 }
+            }
+            if fresh {
+                persist_raised();
             }
         }
         SetWindowPos(

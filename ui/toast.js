@@ -11,16 +11,24 @@
     }[c]));
   }
 
+  // 后端发来的界面语言（"en" / "zh"）。页面里的兜底文案也跟着它走 ——
+  // 以前这里写死中文，英文界面偶尔会闪一句"正在关闭…"。
+  let LANG = 'zh';
+  const zh = (a, b) => (LANG === 'en' ? b : a);
+
   function render(p) {
+    if (p.lang) LANG = p.lang === 'en' ? 'en' : 'zh';
     // 后端会传 app / site / warn 三种。以前只认 site，其余一律当 app，
     // 于是"自律时段内禁止退出"这条警告会显示成"拦截了某个应用"。
     const kind = p.kind === 'warn' ? 'warn' : (p.kind === 'site' ? 'site' : 'app');
     $('ico').className = 'ico ' + kind;
-    $('ico').textContent = kind === 'site' ? '网' : (kind === 'warn' ? '!' : '王');
-    $('title').textContent = p.title || '已被拦截';
-    $('sub').innerHTML = p.body || '';
+    $('ico').textContent = kind === 'site' ? zh('网', 'W') : (kind === 'warn' ? '!' : '王');
+    $('title').textContent = p.title || zh('已被拦截', 'Blocked');
+    $('sub').innerHTML = p.body || zh('正在关闭…', 'Closing…');
     $('tag').textContent = p.tag
-      || (kind === 'site' ? '网页自律规则' : (kind === 'warn' ? '自律提醒' : '应用自律规则'));
+      || (kind === 'site'
+        ? zh('网页自律规则', 'Website rule')
+        : (kind === 'warn' ? zh('自律提醒', 'Discipline notice') : zh('应用自律规则', 'App rule')));
   }
 
   function play(secs) {

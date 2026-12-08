@@ -71,7 +71,11 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
     val apps = remember { loadLaunchableApps(ctx).take(40) }
     val scroll = rememberScrollState()
 
-    val nameOf = { i: Int -> listOf("一", "二", "三", "四", "五", "六", "日")[i] }
+    // 星期几的名字也要跟着语言：英文系统上不能出现"一 二 三"
+    val nameOf = { i: Int ->
+        if (Loc.isEn) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[i]
+        else listOf("一", "二", "三", "四", "五", "六", "日")[i]
+    }
     val daysText = when (days.sorted().joinToString(",")) {
         "0,1,2,3,4" -> Loc.p("Weekdays", "工作日")
         "0,1,2,3,4,5,6" -> Loc.p("Every day", "每天")
@@ -170,11 +174,11 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                     }
                     Spacer(Modifier.height(18.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("从", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Loc.p("From", "从"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         HourPicker(from, 6, 23) { v -> from = v.coerceAtMost(to - 1) }
                         Spacer(Modifier.width(14.dp))
-                        Text("到", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Loc.p("to", "到"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         HourPicker(to, 7, 24) { v -> to = v.coerceAtLeast(from + 1) }
                     }
@@ -271,7 +275,7 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                     Button(onClick = {
                         apply()
                         onExit()
-                    }) { Text("完成") }
+                    }) { Text(Loc.p("Done", "完成")) }
                 }
             }
             Spacer(Modifier.height(40.dp))

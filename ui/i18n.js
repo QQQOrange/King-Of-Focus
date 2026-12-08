@@ -1054,6 +1054,15 @@
    * 拼接后读起来仍是一句通顺的英文。
    */
   var EXTRA = {
+    // 外观按钮那三个标签是 JS 拼出来的（`◐ 跟随系统（浅）`），
+    // 拼完再 apply 一次才翻得到 —— 以前这里没有条目，英文界面上
+    // 右上角那颗按钮一直写着中文。
+    // 带状态的 `◐ 跟随系统（浅/深）` EN 里本来就有（见 EN 段 927 行附近）
+    "◐ 跟随系统": "◐ Follow system",
+    "☀ 浅色": "☀ Light",
+    "☾ 深色": "☾ Dark",
+    // 测试模式横幅的副标题（index.html 静态文本，词典里一直缺）
+    "所有功能真实生效，数据写在独立目录，不影响正式成绩": "Everything works for real — data goes to a separate folder and never touches your real records",
     "加载中…": "Loading…",
     "🔒 自律固化中": "🔒 Hard lock active",
     "想提前结束，只能用积分解锁。": "To end early, unlock with points.",

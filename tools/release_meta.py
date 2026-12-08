@@ -86,6 +86,21 @@ def read_android_version():
     return name, code
 
 
+def read_build_date():
+    """`src-tauri/src/version.rs` 里的 BUILD_DATE（「关于」页显示的构建日期）。
+
+    这个字段以前没有任何校验：从 0.1.89 到 0.1.125，整整 37 个版本都写着
+    "2026-11-02"，而校验脚本只比版本号和产物哈希，谁也没看它一眼。
+    用户点开「关于」看到的是两年前的日期，还以为是程序没更新。
+    """
+    p = os.path.join(ROOT, 'src-tauri', 'src', 'version.rs')
+    if not os.path.exists(p):
+        return None
+    with io.open(p, encoding='utf-8') as f:
+        m = re.search(r'BUILD_DATE\s*:\s*&str\s*=\s*"(\d{4}-\d{2}-\d{2})"', f.read())
+    return m.group(1) if m else None
+
+
 def read_extension_version():
     p = os.path.join(ROOT, 'extension', 'manifest.json')
     with io.open(p, encoding='utf-8') as f:
@@ -305,6 +320,10 @@ def check(require_same=False, tag=None):
             problems.append('README.md 写的版本是 %s，源码是 %s（发版时一起改）'
                             % (m.group(1), v['windows-x64']))
 
+    build_date = read_build_date()
+    if not build_date:
+        problems.append('src-tauri/src/version.rs 里找不到 BUILD_DATE="YYYY-MM-DD"')
+
     # 产物 + 清单
     man_path = os.path.join(DIST, MANIFEST_NAME)
     if not os.path.exists(man_path):
@@ -319,6 +338,17 @@ def check(require_same=False, tag=None):
         problems.append('清单的 app 字段不是 %s' % APP_ID)
     if man.get('schema') != SCHEMA:
         problems.append('清单 schema 不是 %d' % SCHEMA)
+    # BUILD_DATE 必须等于本版构建日期：忘了改就红，别再悄悄过期 37 个版本
+    gen = man.get('generatedAt')
+    if build_date and isinstance(gen, int) and gen > 0:
+        want_date = time.strftime('%Y-%m-%d', time.localtime(gen))
+        print('\n构建日期  version.rs BUILD_DATE=%s   清单 generatedAt=%s' % (build_date, want_date))
+        if build_date != want_date:
+            problems.append(
+                'BUILD_DATE 是 %s，而清单是本版 %s 构建的（发版时一起改 version.rs）'
+                % (build_date, want_date)
+            )
+
     if tag and man.get('tag') != tag:
         problems.append('清单 tag 是 %s，与要求的 %s 不一致' % (man.get('tag'), tag))
 

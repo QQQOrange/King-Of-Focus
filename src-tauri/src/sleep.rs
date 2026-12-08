@@ -30,6 +30,22 @@ use tauri::Manager;
 /// 关机指令发出后留给系统的时间（秒）。这段时间内还能用积分解锁 + `shutdown /a` 撤回。
 pub const SHUTDOWN_GRACE_SECS: i64 = 30;
 
+/// 副屏遮罩窗口的 label 前缀。
+///
+/// `sleep` 窗口是 `fullscreen: true` 的**单个** Tauri 窗口，而 Windows 的全屏
+/// 只作用于它所在的那一块显示器。双屏/三屏用户睡眠时段可以继续用第二块屏 ——
+/// 锁形同虚设。专注遮罩（`mask.rs`）早就是"每台显示器一个窗口"的做法，这里补上
+/// 同一件事：主屏仍由 `sleep` 窗口负责（倒计时界面在那），其余每块屏各开一个
+/// 纯黑置顶层。
+const EXTRA_PREFIX: &str = "sleep-ext-";
+
+/// 理论上不会有人接 16 块屏；用它当清理上界，避免"显示器数量变少后旧窗口留档"。
+const EXTRA_MAX: usize = 16;
+
+/// 当前已经铺出去的副屏矩形。用来判断"显示器布局变了没有"——
+/// 一致就直接返回，不用每秒重建窗口。
+static EXTRA_RECTS: Mutex<Vec<(i32, i32, u32, u32)>> = Mutex::new(Vec::new());
+
 /// 两次 tick 间隔超过这个秒数 → 认为中途系统睡过去了，重新给满倒计时。
 const RESUME_GAP_SECS: i64 = 120;
 
@@ -371,6 +387,89 @@ pub fn unlock(shared: &Arc<Shared>, minutes: u32) -> Result<Value, String> {
     }))
 }
 
+/// 铺满 / 收回**副屏**遮罩。可以在后台线程调用（真正的窗口操作会投回主线程）。
+///
+/// 主屏不动：倒计时界面在 `sleep` 窗口里，那一块屏由它负责。
+/// 这里只处理"其余每一块显示器各盖一层纯黑置顶层"。
+fn sync_extra_covers(app: &tauri::AppHandle, want: bool) {
+    let desired: Vec<(i32, i32, u32, u32)> = if want {
+        let Ok(mons) = app.available_monitors() else {
+            return;
+        };
+        // 主屏 = `sleep` 窗口当前所在的那一块；取不到就退回系统主屏。
+        // 两个都取不到时**不铺**——宁可少盖一层，也不能把倒计时界面盖住。
+        let host = app
+            .get_webview_window("sleep")
+            .and_then(|w| w.current_monitor().ok().flatten())
+            .or_else(|| app.primary_monitor().ok().flatten());
+        let Some(host) = host else {
+            return;
+        };
+        let hp = *host.position();
+        mons.iter()
+            .map(|m| {
+                let p = *m.position();
+                let s = *m.size();
+                (p.x, p.y, s.width, s.height)
+            })
+            .filter(|r| (r.0, r.1) != (hp.x, hp.y))
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    {
+        let mut cur = EXTRA_RECTS.lock().unwrap_or_else(|e| e.into_inner());
+        if *cur == desired {
+            return; // 布局没变，连窗口都不用碰
+        }
+        *cur = desired.clone();
+    }
+
+    let app2 = app.clone();
+    // 创建/关闭窗口必须在主线程；投回去之后不管成功与否都不影响锁屏本身。
+    let _ = app.run_on_main_thread(move || {
+        // 先无条件清掉所有可能存在的副屏遮罩：显示器从 3 块变 2 块时，
+        // 多出来的那一层会留在屏幕上，把用户挡在一个不存在的窗口里。
+        for i in 0..EXTRA_MAX {
+            let label = format!("{EXTRA_PREFIX}{i}");
+            if let Some(w) = app2.get_webview_window(&label) {
+                // 用 destroy 而不是 close：close 会先发 CloseRequested 走事件流程，
+                // 万一被某个监听器拦下，label 就一直占着，下面重建会直接报
+                // "a window with label ... already exists"，副屏从此再也盖不上。
+                let _ = w.destroy();
+            }
+        }
+        for (i, r) in desired.iter().enumerate() {
+            let label = format!("{EXTRA_PREFIX}{i}");
+            let built = tauri::WebviewWindowBuilder::new(
+                &app2,
+                &label,
+                tauri::WebviewUrl::App("sleep-blank.html".into()),
+            )
+            .title(crate::version::APP_NAME)
+            .decorations(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .resizable(false)
+            .shadow(false)
+            .focused(false)
+            .visible(false)
+            .build();
+            match built {
+                Ok(w) => {
+                    // 位置/尺寸用**物理像素**：显示器坐标本来就是物理的，
+                    // 走逻辑像素会在 125%/150% 缩放下错位。
+                    let _ = w.set_position(tauri::PhysicalPosition::new(r.0, r.1));
+                    let _ = w.set_size(tauri::PhysicalSize::new(r.2, r.3));
+                    let _ = w.show();
+                }
+                Err(e) => crate::logs::write("sleep", &format!("副屏遮罩创建失败: {e}")),
+            }
+        }
+    });
+}
+
 /// 每秒一次：推进状态机、开关锁屏窗口、到点关机。
 pub fn start(app: tauri::AppHandle, shared: Arc<Shared>) {
     std::thread::spawn(move || {
@@ -451,12 +550,21 @@ pub fn start(app: tauri::AppHandle, shared: Arc<Shared>) {
                         // 但要把失败说出来：组策略禁止 shutdown.exe 时用户至少知道。
                         a.fired = true;
                     }
-                    let body = if ok {
-                        "<b>倒计时结束</b><br>睡眠时段内这台电脑应该已经关掉了，30 秒后关机。"
-                    } else {
-                        "<b>倒计时结束，但关机没有执行</b><br>通常是系统策略或权限拦住了关机命令，请手动关机。"
+                    let en = crate::notify::is_en(&app);
+                    let body = match (ok, en) {
+                        (true, false) => "<b>倒计时结束</b><br>睡眠时段内这台电脑应该已经关掉了，30 秒后关机。",
+                        (true, true) => "<b>Countdown finished</b><br>This computer should be off during sleep time — shutting down in 30 seconds.",
+                        (false, false) => "<b>倒计时结束，但关机没有执行</b><br>通常是系统策略或权限拦住了关机命令，请手动关机。",
+                        (false, true) => "<b>Countdown finished, but the shutdown did not run</b><br>A system policy or permission usually blocks it — please shut down manually.",
                     };
-                    crate::notify::toast(&app, "app", "睡眠时段", body, "睡眠管理", 8);
+                    crate::notify::toast(
+                        &app,
+                        "app",
+                        &crate::notify::tr(&app, "睡眠时段", "Sleep time"),
+                        body,
+                        &crate::notify::tr(&app, "睡眠管理", "Sleep schedule"),
+                        8,
+                    );
                 }
             }
             // ③ 锁屏窗口：锁定期间常驻最上层，并且每 5 秒抢一次焦点
@@ -477,6 +585,9 @@ pub fn start(app: tauri::AppHandle, shared: Arc<Shared>) {
                     shown = false;
                 }
             }
+            // 副屏也要盖住：`sleep` 只是一块屏上的窗口，双屏用户原来能直接把
+            // 另一块屏上的事情接着做完，"锁屏"等于没锁。这里逐屏铺纯黑置顶层。
+            sync_extra_covers(&app, want);
 
             std::thread::sleep(Duration::from_secs(1));
         }

@@ -4,7 +4,7 @@
  * 用法：node tools/run_itest.js
  *
  * 为什么要单独写一个跑批器：
- *   `ui/_harness.html?itest=1` 里的断言是**异步**的（要等 render、等动画帧、
+ *   `tools/_harness.html?itest=1` 里的断言是**异步**的（要等 render、等动画帧、
  *   等 saveConfig 落盘），整轮大约 20–30 秒。用 `msedge --dump-dom` 抓，
  *   浏览器在 load 事件后就把 DOM 吐出来了，断言还没跑完，永远抓不到结果。
  *   所以这里用 CDP（远程调试协议）连上去，轮询到 `pre#itest` 出现为止。
@@ -19,7 +19,7 @@ const path = require('path');
 
 const EDGE = process.env.KOF_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 const ROOT = path.resolve(__dirname, '..');
-const HARNESS = 'file:///' + ROOT.replace(/\\/g, '/') + '/ui/_harness.html?itest=1';
+const HARNESS = 'file:///' + ROOT.replace(/\\/g, '/') + '/tools/_harness.html?itest=1';
 const PORT = +(process.env.KOF_CDP_PORT || 9362);
 const prof = path.join(os.tmpdir(), 'kof_itest_' + Date.now());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

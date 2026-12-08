@@ -414,13 +414,21 @@ pub fn exit_blocked(cfg: &Config) -> Option<String> {
 }
 
 /// 与 `exit_blocked` 相同，但"现在"可以指定（便于测试）。
+///
+/// 返回值是**直接给用户看的**（通知卡正文、托盘提示），所以必须跟着界面语言走。
+/// `Config` 里就带着 `settings.lang`，不需要额外的 AppHandle 参数。
 pub fn exit_blocked_at(cfg: &Config, now: chrono::NaiveDateTime) -> Option<String> {
+    let en = cfg.settings.lang == "en";
     // 睡眠时段：锁定期间不许退出（否则把程序一关就等于绕过了整条链路）。
     // 用纯配置判定，不依赖进程内的倒计时状态。
     let ts = now.and_local_timezone(Local).single().map(|x| x.timestamp())
         .unwrap_or_else(|| Local::now().timestamp());
     if crate::sleep::locked_by_cfg(cfg, ts) {
-        return Some("睡眠时段锁定中：只能用积分解锁，或者等这一段结束".into());
+        return Some(if en {
+            "Sleep-time lock is on: unlock with points, or wait until this window ends.".into()
+        } else {
+            "睡眠时段锁定中：只能用积分解锁，或者等这一段结束".into()
+        });
     }
     // 积分解锁窗口内一切暂停 —— 包括"不许退出"。
     // README 写的是"所有拦截暂停、可以退出程序、守护进程退出"，
@@ -432,10 +440,16 @@ pub fn exit_blocked_at(cfg: &Config, now: chrono::NaiveDateTime) -> Option<Strin
     // 导致"可注入时间"的函数在测试里行为随运行时刻变化。
     let info = lock_info_at(cfg, now);
     if info.locked {
-        return Some(format!(
-            "自律固化中（{} 结束），现在不能退出程序",
-            if info.until_text.is_empty() { "本时段".to_string() } else { info.until_text }
-        ));
+        let until = if info.until_text.is_empty() {
+            if en { "this session".to_string() } else { "本时段".to_string() }
+        } else {
+            info.until_text
+        };
+        return Some(if en {
+            format!("Discipline is locked in (ends at {until}) — the app cannot quit right now.")
+        } else {
+            format!("自律固化中（{until} 结束），现在不能退出程序")
+        });
     }
     let d = crate::discipline::state(cfg, &now);
     if d.clock_in {
@@ -444,9 +458,11 @@ pub fn exit_blocked_at(cfg: &Config, now: chrono::NaiveDateTime) -> Option<Strin
             return None;
         }
         let mins = (d.clock_left / 60).max(1);
-        return Some(format!(
-            "自律时段内已禁止退出（约 {mins} 分钟后结束）",
-        ));
+        return Some(if en {
+            format!("Quitting is disabled during a discipline session (about {mins} min left).")
+        } else {
+            format!("自律时段内已禁止退出（约 {mins} 分钟后结束）")
+        });
     }
     None
 }
@@ -483,19 +499,30 @@ pub fn session_quit_locked(cfg: &Config) -> bool {
 
 /// 被「禁止退出」挡住时给用户看的说明；没被挡住返回 None
 pub fn session_quit_hint(cfg: &Config) -> Option<String> {
+    let en = cfg.settings.lang == "en";
     // 睡眠时段优先：锁定期内连"强制退出"也走这条闸（不然 Ctrl+Alt+F4 一按，
     // 程序没了，关机也就没了 —— 整套限制形同虚设）
     if crate::sleep::locked_by_cfg(cfg, Local::now().timestamp()) {
-        return Some("睡眠时段锁定中：只能用积分解锁，或者等这一段结束".into());
+        return Some(if en {
+            "Sleep-time lock is on: unlock with points, or wait until this window ends.".into()
+        } else {
+            "睡眠时段锁定中：只能用积分解锁，或者等这一段结束".into()
+        });
     }
     if !session_quit_locked(cfg) {
         return None;
     }
     let d = crate::discipline::state(cfg, &crate::sched::now_local());
     let mins = (d.clock_left / 60).max(1);
-    Some(format!(
-        "自律时段正在生效（约 {mins} 分钟后结束），设置里关掉了「自律时段内允许退出」，现在无法退出"
-    ))
+    Some(if en {
+        format!(
+            "A discipline session is running (about {mins} min left) and \"Allow quitting during sessions\" is off."
+        )
+    } else {
+        format!(
+            "自律时段正在生效（约 {mins} 分钟后结束），设置里关掉了「自律时段内允许退出」，现在无法退出"
+        )
+    })
 }
 
 // ---------------- 守护进程 ----------------
@@ -634,7 +661,17 @@ pub fn guard_main() {
     let created = proc::creation_time(own).unwrap_or(0);
     let _ = std::fs::write(pid_path(), format!("{own} {created}"));
 
-    let mut restarts = 0u32;
+    // 复活节流：**永远不放弃**，只是越频繁越慢。
+    //
+    // 以前这里是"复活满 40 次就 break"。一轮约 6 秒（2 秒轮询 + 4 秒等心跳），
+    // 也就是 4 分钟出头，用任务管理器反复结束主进程 40 次，守护就会自己退出
+    // 并删掉 pid/心跳文件 —— 此后这一整个固化时段再没有任何东西拦着用户，
+    // 而且界面上不会有任何提示。防"崩溃循环"的初心没错，但代价是留下了一条
+    // 成本已知、可以写成 .bat 循环的逃逸路径。
+    //
+    // 现在改成退避：strikes 只用来拉长间隔，不设退出阈值。
+    // 真要处理"装坏了起不来"的情况，也不该靠放弃保护来解决。
+    let mut strikes = 0u32;
     loop {
         thread::sleep(Duration::from_secs(2));
         // 主进程主动退出（强制退出）→ 不复活
@@ -648,20 +685,42 @@ pub fn guard_main() {
             break; // 时段结束 / 积分解锁 → 守护自己退出
         }
         if heartbeat_age() > 8 {
-            if restarts >= 40 {
-                break; // 防止无限拉起
+            if respawn_main() {
+                strikes = strikes.saturating_add(1);
+                let wait = backoff_secs(strikes);
+                if strikes % 5 == 1 {
+                    crate::logs::write("guard", &format!(
+                        "主进程无心跳，第 {strikes} 次拉起（间隔 {wait}s）"
+                    ));
+                }
+                // 给新进程一点时间写心跳；连续被秒杀时逐级拉长
+                thread::sleep(Duration::from_secs(wait));
+            } else {
+                // 拉起失败（exe 被改名/隔离/ACL 拒绝）**不计入 strikes**：
+                // 以前无论成败都计数，失败会被当成"已经试过了"，更快撞上上限。
+                crate::logs::write("guard", "拉起主进程失败，2 秒后重试");
             }
-            restarts += 1;
-            respawn_main();
-            // 给新进程一点时间写心跳
-            thread::sleep(Duration::from_secs(4));
         }
     }
     let _ = std::fs::remove_file(pid_path());
     let _ = std::fs::remove_file(hb_path());
 }
 
-/// 复活主进程。
+/// 连续被结束时的退避间隔（秒）。
+///
+/// 前 3 次保持原来的 4 秒：正常崩溃恢复要快，用户不该等。
+/// 之后按 15s → 60s → 240s 逐级拉长 —— 用户越是频繁杀主进程，
+/// 守护越是慢慢来，但**始终还在**。
+fn backoff_secs(strikes: u32) -> u64 {
+    match strikes {
+        0..=3 => 4,
+        4..=6 => 15,
+        7..=10 => 60,
+        _ => 240,
+    }
+}
+
+/// 复活主进程。返回是否真的把进程拉起来了。
 ///
 /// 这里**不**直接调 ShellExecuteW 提权：守护进程是后台无窗口进程，
 /// 由它弹 UAC 会在用户毫无预期的时候突然拦截屏幕。
@@ -670,7 +729,7 @@ pub fn guard_main() {
 ///
 /// 另外：守护进程是主进程 spawn 出来的，**会继承主进程的权限**。
 /// 主进程是管理员时，守护也是管理员，普通拉起出来的新主进程同样是管理员。
-fn respawn_main() {
+fn respawn_main() -> bool {
     // 守护自己是从一份改名的副本跑起来的，current_exe 指向的是那份副本 ——
     // 用它复活就等于把守护当主程序拉起来。优先用启动时传进来的 --main-exe。
     let target = MAIN_EXE
@@ -678,10 +737,18 @@ fn respawn_main() {
         .ok()
         .and_then(|g| g.clone())
         .or_else(|| std::env::current_exe().ok());
-    if let Some(exe) = target {
-        // 带 --respawn 标记：新实例据此知道"我是被守护拉起来的，不是用户启动的"，
-        // 于是不会清掉"别复活"哨兵（否则守护下一轮又能把它复活）。
-        let _ = Command::new(exe).arg("--respawn").spawn();
+    let Some(exe) = target else {
+        crate::logs::write("guard", "没有可用的主程序路径，无法拉起");
+        return false;
+    };
+    // 带 --respawn 标记：新实例据此知道"我是被守护拉起来的，不是用户启动的"，
+    // 于是不会清掉"别复活"哨兵（否则守护下一轮又能把它复活）。
+    match Command::new(exe).arg("--respawn").spawn() {
+        Ok(_) => true,
+        Err(e) => {
+            crate::logs::write("guard", &format!("拉起主进程失败: {e}"));
+            false
+        }
     }
 }
 

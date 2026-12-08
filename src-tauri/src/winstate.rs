@@ -97,10 +97,25 @@ pub fn restore(win: &WebviewWindow) {
     if st.w < 320 || st.h < 240 {
         return;
     }
+    // 目标屏：存下来的坐标还落在某块屏上就用那块，否则用主屏。
+    // 以前这里直接 `set_size(存下来的宽高)`，"在这台 2560×1440 上存下大窗口、
+    // 换到 1366×768 的笔记本打开"就会得到一个比屏幕还大的窗口：
+    // 右下角的按钮永远点不到，而 minWidth/minHeight 又把窗口钉死在
+    // 1060×690 —— 想拖小都拖不动。所以先按目标屏把尺寸夹一遍。
+    let target = target_monitor(win, st.x, st.y);
+    let (sw, sh) = target.map(|r| (r.2, r.3)).unwrap_or((0, 0));
+    let (w, h) = if sw > 0 && sh > 0 {
+        clamp_size(st.w, st.h, sw, sh)
+    } else {
+        (st.w, st.h)
+    };
     // 先定大小：给它一个合法的初始尺寸，再决定位置
-    let _ = win.set_size(PhysicalSize::new(st.w, st.h));
-    if on_screen(win, st.x, st.y, st.w, st.h) {
-        let _ = win.set_position(PhysicalPosition::new(st.x, st.y));
+    let _ = win.set_size(PhysicalSize::new(w, h));
+    if let Some((mx, my, mw, mh)) = target {
+        // 位置也要夹：窗口比屏宽时，左边缘必须落在屏内，
+        // 否则标题栏跑到屏幕外，跟"窗口丢了"是一个结果。
+        let (x, y) = clamp_pos(st.x, st.y, w, h, mx, my, mw, mh);
+        let _ = win.set_position(PhysicalPosition::new(x, y));
     } else {
         let _ = win.center();
     }
@@ -109,22 +124,47 @@ pub fn restore(win: &WebviewWindow) {
     }
 }
 
-/// 存下来的左上角 + 一个角标是否还落在某块显示器里。
-/// 只看左上角不够：窗口可能只露出一条边（32px），那样跟丢了没区别。
-fn on_screen(win: &WebviewWindow, x: i32, y: i32, w: u32, h: u32) -> bool {
-    let monitors = match win.available_monitors() {
-        Ok(m) => m,
-        Err(_) => return false,
-    };
-    if monitors.is_empty() {
-        return false;
-    }
-    let _ = (w, h);
-    monitors.iter().any(|m| {
+/// 把窗口尺寸夹到一块屏里。小于"最小可用尺寸"的也不用往上抬 ——
+/// 那是 tauri.conf 里 minWidth/minHeight 的职责，这里只负责"别比屏还大"。
+fn clamp_size(w: u32, h: u32, mw: u32, mh: u32) -> (u32, u32) {
+    // 留一点余量给任务栏/标题栏：正好等于屏宽时最大化按钮会被屏幕边缘切掉
+    let max_w = mw.saturating_sub(16).max(320);
+    let max_h = mh.saturating_sub(48).max(240);
+    (w.min(max_w).max(320), h.min(max_h).max(240))
+}
+
+/// 把窗口位置夹进这块屏：保证左边缘和标题栏都在屏内。
+fn clamp_pos(
+    x: i32,
+    y: i32,
+    w: u32,
+    h: u32,
+    mx: i32,
+    my: i32,
+    mw: u32,
+    mh: u32,
+) -> (i32, i32) {
+    let max_x = mx.saturating_add(mw as i32) - (w.min(mw) as i32).max(120);
+    let max_y = my.saturating_add(mh as i32) - (h.min(mh) as i32).max(80);
+    (x.clamp(mx, max_x.max(mx)), y.clamp(my, max_y.max(my)))
+}
+
+/// 存下来的坐标落在哪块屏上（返回 (x, y, w, h)）；一块都不落就返回主屏。
+fn target_monitor(win: &WebviewWindow, x: i32, y: i32) -> Option<(i32, i32, u32, u32)> {
+    let rect = |m: &tauri::Monitor| {
         let p = m.position();
         let s = m.size();
-        title_bar_visible(p.x, p.y, s.width, s.height as u32, x, y)
-    })
+        (p.x, p.y, s.width, s.height)
+    };
+    if let Ok(ms) = win.available_monitors() {
+        for m in ms.iter() {
+            let r = rect(m);
+            if title_bar_visible(r.0, r.1, r.2, r.3, x, y) {
+                return Some(r);
+            }
+        }
+    }
+    win.primary_monitor().ok().flatten().map(|m| rect(&m))
 }
 
 /// 标题栏左上角往右下挪 (60, 20) 的那个点，是否落在显示器矩形里。
@@ -142,7 +182,7 @@ fn title_bar_visible(mx: i32, my: i32, mw: u32, mh: u32, x: i32, y: i32) -> bool
 
 #[cfg(test)]
 mod tests {
-    use super::title_bar_visible;
+    use super::{clamp_pos, clamp_size, title_bar_visible};
 
     #[test]
     fn 屏幕内的位置算可见() {
@@ -166,5 +206,37 @@ mod tests {
     fn 副屏坐标按副屏的矩形判断() {
         assert!(title_bar_visible(1920, 0, 1920, 1080, 2000, 100));
         assert!(!title_bar_visible(1920, 0, 1920, 1080, 100, 100));
+    }
+
+    /// 换到小屏之后，存下来的大尺寸要被夹住 —— 否则窗口比屏幕还大，
+    /// 右下角的按钮永远点不到。
+    #[test]
+    fn 大窗口在小屏上被夹住() {
+        let (w, h) = clamp_size(2560, 1440, 1366, 768);
+        assert!(w <= 1366 && h <= 768, "夹后仍是 {w}x{h}");
+        assert!(h <= 720, "要给任务栏留出高度：{h}");
+    }
+
+    /// 反过来不放大：小窗口在大屏上保持原样。
+    #[test]
+    fn 小窗口在大屏上不被放大() {
+        let (w, h) = clamp_size(1240, 830, 2560, 1440);
+        assert_eq!((w, h), (1240, 830));
+    }
+
+    /// 位置也要夹：横坐标不能把标题栏推到屏幕右边界之外。
+    #[test]
+    fn 位置被夹回屏幕里() {
+        let (x, y) = clamp_pos(2400, 100, 1240, 830, 0, 0, 1920, 1080);
+        assert!(x < 1920, "x={x} 应该落在屏内");
+        assert!(x >= 0);
+        assert_eq!(y, 100, "纵向本来就合法，不该被改");
+    }
+
+    /// 负数坐标（窗口在左侧屏外的老记录）要拉回屏内。
+    #[test]
+    fn 负坐标被拉回屏幕里() {
+        let (x, y) = clamp_pos(-800, -300, 1240, 830, 0, 0, 1920, 1080);
+        assert_eq!((x, y), (0, 0));
     }
 }

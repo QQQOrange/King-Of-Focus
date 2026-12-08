@@ -296,7 +296,9 @@ data class LockCfg(
 @Serializable
 data class SchedulePlan(
     val id: String = "",
-    val name: String = "方案",
+    // 默认方案名跟着界面语言：英文系统上新建的方案不该叫「方案」。
+    // Loc 在 KofApp.onCreate 里先于 Store.init 初始化，这里取得到值。
+    val name: String = Loc.p("Plan", "方案"),
     val days: List<List<HourPlan>> = defaultDays(),
     val defWork: Int = 50,
     val defBrk: Int = 10,
@@ -608,7 +610,7 @@ fun normalize(cfg: Config): Config {
     val oldPlans = cfg.plans.map { p ->
         p.copy(
             id = p.id.ifBlank { "plan-" + p.name.hashCode().toString(16) },
-            name = p.name.ifBlank { "方案" },
+            name = p.name.ifBlank { Loc.p("Plan", "方案") },
             days = normalizeDays(p.days),
             defWork = p.defWork.coerceIn(1, 59),
             // 桌面端 sanitize 的同一条约束：一轮番茄不能超过一小时

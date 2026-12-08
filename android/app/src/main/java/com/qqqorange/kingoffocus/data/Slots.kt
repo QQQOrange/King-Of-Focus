@@ -1,5 +1,7 @@
 package com.qqqorange.kingoffocus.data
 
+import com.qqqorange.kingoffocus.ui.Loc
+
 /**
  * 时段窗口的算术：一小时里的若干段 `[from, to)`（分钟），每段带一个**段标识 `seg`**。
  *
@@ -544,9 +546,15 @@ object Slots {
     fun windowAt(p: HourPlan, minute: Int): HourWin? =
         windowsOf(p).firstOrNull { minute >= it.from && minute < it.to }
 
-    /** "3 小时 20 分" 这种读法 */
+    /** "3 小时 20 分" / "3 h 20 min" 这种读法 */
     fun fmtMinutes(total: Int): String {
         val m = total.coerceAtLeast(0)
-        return if (m < 60) "$m 分钟" else "${m / 60} 小时" + if (m % 60 == 0) "" else " ${m % 60} 分"
+        // 以前这里写死中文：英文系统上「时段」页写着 "3 小时 20 分"，
+        // 而同一个数字在锁机页是英文 —— 一个数、两种语言。
+        return if (Loc.isEn) {
+            if (m < 60) "$m min" else "${m / 60} h" + if (m % 60 == 0) "" else " ${m % 60} min"
+        } else {
+            if (m < 60) "$m 分钟" else "${m / 60} 小时" + if (m % 60 == 0) "" else " ${m % 60} 分"
+        }
     }
 }

@@ -223,6 +223,21 @@ for (const [file, text] of Object.entries(uiSrc)) {
       label: (tag || '').toLowerCase() === 'label',
     });
   }
+  // 三元表达式拼出来的 act：`data-act="${ok ? 'do-unlock-sleep' : 'noop'}"`。
+  // 上面那条正则只认纯字面量，`${...}` 里的两个分支会被当成"没人触发"，
+  // 于是两条**活得好好的**分支被报成死代码 —— 假警报比没警报更糟，
+  // 它教人学会无视输出。这里把插值里的字符串字面量也算成"有元素触发"。
+  for (const m of text.matchAll(/data-act="\$\{([^}]*)\}"/g)) {
+    for (const lit of m[1].matchAll(/'([a-z0-9-]+)'/g)) {
+      if (!actsUsed.has(lit[1])) {
+        actsUsed.set(lit[1], {
+          where: `${file}:${text.slice(0, m.index).split('\n').length}`,
+          label: false,
+          dynamic: true,
+        });
+      }
+    }
+  }
 }
 
 // 前端拆成 app-core / app-views / … 多份之后，分发器分支可能落在任何一个里。

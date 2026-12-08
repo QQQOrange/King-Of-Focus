@@ -11,7 +11,7 @@ const os = require('os');
 
 const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
 const ROOT = path.resolve(__dirname, '..');
-const URL_ = 'file:///' + path.join(ROOT, 'ui', '_harness.html').replace(/\\/g, '/');
+const URL_ = 'file:///' + path.join(ROOT, 'tools', '_harness.html').replace(/\\/g, '/');
 const PORT = 9411;
 const PROF = path.join(os.tmpdir(), 'kof_collect_' + Date.now());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

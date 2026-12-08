@@ -72,6 +72,8 @@ function paint(st) {
   unlockMin = st.unlockMin || 30;
   price = st.price || 0;
 
+  // 窗口标题也跟着语言（无边框全屏看不到，但任务管理器 / 任务视图里会显示）
+  document.title = L('title');
   $('#kicker').textContent = L('kicker');
   $('#title').textContent = L('title');
   $('#sub').textContent = L('sub');

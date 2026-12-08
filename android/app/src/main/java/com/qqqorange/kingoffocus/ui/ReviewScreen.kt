@@ -215,7 +215,7 @@ private fun questions(s: WeekSnapshot): List<Question> = listOf(
             "记下 ${s.distractTotal} 条分心事件，处理了 ${s.distractDone} 条。",
         ),
         ask = if (s.distractTotal - s.distractDone > 0) {
-            Loc.p("${s.distractTotal - s.distractDone} left — which one is worth handling now?", Loc.p("${s.distractTotal - s.distractDone} left — which one is worth handling now?", "还剩 ${s.distractTotal - s.distractDone} 条，哪一条值得现在就处理？"))
+            Loc.p("${s.distractTotal - s.distractDone} left — which one is worth handling now?", "还剩 ${s.distractTotal - s.distractDone} 条，哪一条值得现在就处理？")
         } else {
             Loc.t("都处理完了。这些念头里有什么规律？")
         },

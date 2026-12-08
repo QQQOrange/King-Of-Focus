@@ -20,6 +20,10 @@ const HUD_T = {
     warn: '本轮还剩 {t} · 快结束了',
     remain: '距结束 {t}',
     noEnd: '本时段没有设定结束时间',
+    // 格言取不到（离线 / 来源挂了 / 还没加载完）时的兜底句子。
+    // 以前这一句只写在 hud.html 的静态文本里 —— 英文系统上取不到格言，
+    // 屏幕中间就一直挂着一句中文。
+    quoteFallback: '今天先赢一小局。',
     h: '小时', m: '分', s: '秒',
   },
   en: {
@@ -32,6 +36,7 @@ const HUD_T = {
     warn: 'Left this round: {t} · almost done',
     remain: 'Ends in {t}',
     noEnd: 'No end time for this window',
+    quoteFallback: 'Win one small round first.',
     h: 'h', m: 'min', s: 's',
   },
 };
@@ -81,6 +86,16 @@ async function tick() {
 
   HUD_LANG = s.lang === 'en' ? 'en' : 'zh-CN';
   document.documentElement.lang = HUD_LANG;
+  // 「记一笔」按钮的悬停提示和无障碍标签也要跟着语言。
+  // 这两个只在 HTML 里写过一次中文，运行时谁都不改 —— 英文用户把鼠标放上去
+  // 看到的就是一句中文。aria-label 更隐蔽：读屏软件会把它念出来。
+  {
+    const btn = document.getElementById('capBtn');
+    if (btn) {
+      btn.title = HUD_LANG === 'en' ? 'Note it down (park that thought here)' : '记一笔（想到什么就先放这儿）';
+      btn.setAttribute('aria-label', HUD_LANG === 'en' ? 'Note it down' : '记一笔');
+    }
+  }
 
   const pref = s.theme || 'system';
   const t = pref === 'light' || pref === 'dark' ? pref : themeMedia.matches ? 'light' : 'dark';
@@ -152,7 +167,7 @@ async function tick() {
   } else {
     delete qEl.dataset.goal;
     qEl.classList.remove('ghost');
-    const q = s.quote || '';
+    const q = s.quote || L('quoteFallback');
     if (q && q !== lastQuote) {
       lastQuote = q;
       qEl.style.opacity = '0';

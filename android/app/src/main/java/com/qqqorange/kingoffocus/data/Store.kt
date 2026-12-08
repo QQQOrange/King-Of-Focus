@@ -17,6 +17,21 @@ import java.io.File
  *    而不是静默覆盖成默认值。
  */
 object Store {
+    /**
+     * 上次启动时配置解析失败、留档重来的那个文件名（没发生就是 null）。
+     *
+     * 以前这一步是**完全静默**的：配置损坏 → 改名留档 → 回默认值，
+     * 用户看到的是"规则、时段、积分全没了"，却没有任何一句话告诉他
+     * 发生了什么、原始文件叫什么、还能不能找回来。
+     * 界面启动时读一次这个字段，弹一句提示并清空。
+     */
+    @Volatile
+    var brokenBackup: String? = null
+        private set
+
+    /** 取走并清空：界面只提示一次，不反复骚扰 */
+    fun takeBrokenBackup(): String? = brokenBackup.also { brokenBackup = null }
+
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -76,6 +91,8 @@ object Store {
                 // 留档再重置：用户至少还能找回规则
                 val bad = File(file.parentFile, "config.broken-${System.currentTimeMillis()}.json")
                 runCatching { file.copyTo(bad, overwrite = true) }
+                // 记下来，让界面能说一句——静默重置是最伤人的那种"正常"
+                brokenBackup = bad.name
                 Config()
             }
     }

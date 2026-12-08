@@ -1362,18 +1362,41 @@ pub fn guard_step(
         } else {
             "插件未安装"
         };
+        // 通知面向用户，要跟界面语言；日志（下面是中文）是给排查看的，保持中文。
+        let why_en = if status == "disabled" {
+            "the extension is disabled"
+        } else {
+            "the extension is not installed"
+        };
         let target = format!("{} — {}", def.name, a.title);
 
         let entry = st.pending.entry(a.pid).or_insert_with(|| {
             // 第一次看到这个浏览器：先弹提示，让用户知道接下来会发生什么
             if g.notify {
-                let body = format!(
-                    "<b>{}</b><br>自律时段里，{}。{} 秒后会自动关闭这个浏览器。",
-                    html(def.name),
-                    why,
-                    (g.grace_ms as f64 / 1000.0).max(1.0).round() as i64
+                let secs = (g.grace_ms as f64 / 1000.0).max(1.0).round() as i64;
+                let body = if crate::notify::is_en(app) {
+                    format!(
+                        "<b>{}</b><br>Discipline is on — {}. This browser will be closed in {}s.",
+                        html(def.name),
+                        why_en,
+                        secs
+                    )
+                } else {
+                    format!(
+                        "<b>{}</b><br>自律时段里，{}。{} 秒后会自动关闭这个浏览器。",
+                        html(def.name),
+                        why,
+                        secs
+                    )
+                };
+                crate::notify::toast(
+                    app,
+                    "app",
+                    &crate::notify::tr(app, "浏览器插件未启用", "Browser extension not enabled"),
+                    &body,
+                    "浏览器巡检",
+                    3,
                 );
-                crate::notify::toast(app, "app", "浏览器插件未启用", &body, "浏览器巡检", 3);
             }
             Pending {
                 deadline: Instant::now() + grace,
@@ -1456,8 +1479,12 @@ pub fn guard_step(
                     crate::notify::toast(
                         app,
                         "app",
-                        "无法关闭浏览器",
-                        "权限不足：这个浏览器可能是以管理员身份运行的。<br>用管理员身份重启 King Of Focus 后即可拦住。",
+                        &crate::notify::tr(app, "无法关闭浏览器", "Could not close the browser"),
+                        &crate::notify::tr(
+                            app,
+                            "权限不足：这个浏览器可能是以管理员身份运行的。<br>用管理员身份重启 King Of Focus 后即可拦住。",
+                            "Permission denied — this browser is probably running as administrator.<br>Restart King Of Focus as administrator to block it.",
+                        ),
                         "浏览器巡检",
                         4,
                     );

@@ -274,6 +274,10 @@ fn main() {
     // 把配置里的遮罩参数灌进运行态
     cmds::apply_runtime_cfg(&shared);
 
+    // 上次是不是被强杀/崩溃过？那种情况下"被别人抬到置顶"的窗口没人还原，
+    // 用户的播放器/编辑器会永久挂在最上层。启动时替它们还回去（幂等）。
+    mask::heal_stale_raised();
+
     mask::start(shared.mask.clone());
     stats::start(shared.clone());
     quotes::start(shared.clone());
@@ -363,11 +367,25 @@ fn main() {
                                 // 自律时段内：拦截退出。
                                 // 以前这里是"提示 + 把主界面拉到前面"，用户点了退出却
                                 // 看到界面自己跳出来——现在只弹一张不抢焦点的提示卡。
-                                let body = format!(
-                                    "<b>{}</b><br>这段时间是自律时段，结束前程序不能退出。",
-                                    crate::notify::esc(&why)
+                                let body = if crate::notify::is_en(&app) {
+                                    format!(
+                                        "<b>{}</b><br>A discipline session is running — the app cannot quit before it ends.",
+                                        crate::notify::esc(&why)
+                                    )
+                                } else {
+                                    format!(
+                                        "<b>{}</b><br>这段时间是自律时段，结束前程序不能退出。",
+                                        crate::notify::esc(&why)
+                                    )
+                                };
+                                crate::notify::toast(
+                                    &app,
+                                    "app",
+                                    &crate::notify::tr(&app, "现在不能退出", "Cannot quit right now"),
+                                    &body,
+                                    &crate::notify::tr(&app, "自律模式", "Discipline"),
+                                    5,
                                 );
-                                crate::notify::toast(&app, "app", "现在不能退出", &body, "自律模式", 5);
                                 sh_menu.say(why);
                             }
                             None => {
@@ -442,11 +460,25 @@ fn main() {
                             // 自律时段内：连"关窗口"这条退路也不给。
                             // 窗口保持打开，只弹一张不抢焦点的提示卡说明原因。
                             api.prevent_close();
-                            let body = format!(
-                                "<b>{}</b><br>这段时间是自律时段，结束前程序不能退出。",
-                                crate::notify::esc(&why)
+                            let body = if crate::notify::is_en(&app_h) {
+                                format!(
+                                    "<b>{}</b><br>A discipline session is running — the app cannot quit before it ends.",
+                                    crate::notify::esc(&why)
+                                )
+                            } else {
+                                format!(
+                                    "<b>{}</b><br>这段时间是自律时段，结束前程序不能退出。",
+                                    crate::notify::esc(&why)
+                                )
+                            };
+                            crate::notify::toast(
+                                &app_h,
+                                "app",
+                                &crate::notify::tr(&app_h, "现在不能退出", "Cannot quit right now"),
+                                &body,
+                                &crate::notify::tr(&app_h, "自律模式", "Discipline"),
+                                5,
                             );
-                            crate::notify::toast(&app_h, "app", "现在不能退出", &body, "自律模式", 5);
                         }
                     }
                 });

@@ -402,7 +402,14 @@ pub fn force_quit(app: &AppHandle, shared: &Shared) -> bool {
     let cfg_now = shared.config();
     if let Some(why) = crate::guard::session_quit_hint(&cfg_now) {
         log(&format!("拒绝退出：{why}"));
-        crate::notify::toast(app, "warn", "自律时段内已禁止退出", &why, "quit-blocked", 6);
+        crate::notify::toast(
+            app,
+            "warn",
+            &crate::notify::tr(app, "自律时段内已禁止退出", "Quitting is disabled right now"),
+            &why,
+            "quit-blocked",
+            6,
+        );
         return false;
     }
     // 固化锁定期间同样退不掉 —— 这正是「固化」的意义，界面文案也明确承诺过。
@@ -414,13 +421,28 @@ pub fn force_quit(app: &AppHandle, shared: &Shared) -> bool {
         // 规则名来自配置（可以从备份 / 云端同步恢复进来），而通知窗是
         // `innerHTML = body` 渲染的，webview 又是 withGlobalTauri + csp:null ——
         // 不转义就等于把一条 `<img onerror=...>` 直接送进 IPC 全权限环境。
-        let body = format!(
-            "<b>{}</b><br>固化锁定中（{} 结束），现在不能退出；需要提前结束请用积分解锁。",
-            crate::notify::esc(&info.names.join("、")),
-            crate::notify::esc(&info.until_text)
-        );
+        let body = if crate::notify::is_en(app) {
+            format!(
+                "<b>{}</b><br>Discipline is locked in (ends at {}). You cannot quit now — use points to unlock early.",
+                crate::notify::esc(&info.names.join(", ")),
+                crate::notify::esc(&info.until_text)
+            )
+        } else {
+            format!(
+                "<b>{}</b><br>固化锁定中（{} 结束），现在不能退出；需要提前结束请用积分解锁。",
+                crate::notify::esc(&info.names.join("、")),
+                crate::notify::esc(&info.until_text)
+            )
+        };
         log("拒绝退出：固化锁定中");
-        crate::notify::toast(app, "warn", "固化锁定中，不能退出", &body, "quit-blocked", 6);
+        crate::notify::toast(
+            app,
+            "warn",
+            &crate::notify::tr(app, "固化锁定中，不能退出", "Locked in — quitting is blocked"),
+            &body,
+            "quit-blocked",
+            6,
+        );
         return false;
     }
     if QUITTING.swap(true, Ordering::SeqCst) {

@@ -424,8 +424,12 @@ pub fn start(app: tauri::AppHandle, shared: std::sync::Arc<Shared>) {
                 crate::notify::toast(
                     &app,
                     "app",
-                    "试用结束",
-                    "25 分钟到了，已经还原你原来的时段",
+                    &crate::notify::tr(&app, "试用结束", "Trial finished"),
+                    &crate::notify::tr(
+                        &app,
+                        "25 分钟到了，已经还原你原来的时段",
+                        "The 25 minutes are up — your previous schedule has been restored.",
+                    ),
                     "",
                     6,
                 );
@@ -446,24 +450,46 @@ pub fn start(app: tauri::AppHandle, shared: std::sync::Arc<Shared>) {
 
                 // 有目标 / 有打断 / 有想法 —— 三者任一都值得说一句。
                 // 只说"记了几条"会把这一节的大部分信息（我原本要干什么、被打断几次）丢掉。
+                let en = crate::notify::is_en(&app);
                 let mut parts: Vec<String> = Vec::new();
                 if !goal.is_empty() {
                     // 目标和想法都是用户自己打的字，而通知窗是 innerHTML 渲染的 ——
                     // 一律转义，别让一个 `<img onerror=...>` 混进 IPC 全权限的 webview。
-                    parts.push(format!("目标：{}", crate::notify::esc(&goal)));
+                    parts.push(if en {
+                        format!("Goal: {}", crate::notify::esc(&goal))
+                    } else {
+                        format!("目标：{}", crate::notify::esc(&goal))
+                    });
                 }
                 if blocks > 0 {
-                    parts.push(format!("被打断 {blocks} 次"));
+                    parts.push(if en {
+                        format!("interrupted {blocks}×")
+                    } else {
+                        format!("被打断 {blocks} 次")
+                    });
                 }
                 if !items.is_empty() {
                     parts.push(if items.len() == 1 {
-                        format!("记下 1 条：{}", crate::notify::esc(&clip(&items[0].text)))
+                        if en {
+                            format!("1 note saved: {}", crate::notify::esc(&clip(&items[0].text)))
+                        } else {
+                            format!("记下 1 条：{}", crate::notify::esc(&clip(&items[0].text)))
+                        }
+                    } else if en {
+                        format!("{} notes saved — review them in Distractions", items.len())
                     } else {
                         format!("记下 {} 条想法，去「分心事件」逐条处理", items.len())
                     });
                 }
                 if !parts.is_empty() {
-                    crate::notify::toast(&app, "app", "这一段结束了", &parts.join(" · "), "分心事件", 8);
+                    crate::notify::toast(
+                        &app,
+                        "app",
+                        &crate::notify::tr(&app, "这一段结束了", "Session finished"),
+                        &parts.join(" · "),
+                        &crate::notify::tr(&app, "分心事件", "Distractions"),
+                        8,
+                    );
                 }
                 if !items.is_empty() {
                     // 已经催过一次，重复提醒的间隔从现在开始算
@@ -476,12 +502,23 @@ pub fn start(app: tauri::AppHandle, shared: std::sync::Arc<Shared>) {
                 let due = due_nudges(&st, &cfg, now);
                 if !due.is_empty() {
                     let first = crate::notify::esc(&clip(&due[0].text));
-                    let body = if due.len() == 1 {
-                        format!("「{first}」还没处理")
-                    } else {
-                        format!("还有 {} 条没处理，最早一条：{first}", due.len())
+                    let en = crate::notify::is_en(&app);
+                    let body = match (due.len() == 1, en) {
+                        (true, false) => format!("「{first}」还没处理"),
+                        (true, true) => format!("\u{201c}{first}\u{201d} is still unhandled"),
+                        (false, false) => format!("还有 {} 条没处理，最早一条：{first}", due.len()),
+                        (false, true) => {
+                            format!("{} items are still unhandled, earliest: {first}", due.len())
+                        }
                     };
-                    crate::notify::toast(&app, "warn", "分心事件待处理", &body, "分心事件", 7);
+                    crate::notify::toast(
+                        &app,
+                        "warn",
+                        &crate::notify::tr(&app, "分心事件待处理", "Distractions waiting"),
+                        &body,
+                        &crate::notify::tr(&app, "分心事件", "Distractions"),
+                        7,
+                    );
                     mark_nudged(&due.iter().map(|x| x.id.clone()).collect::<Vec<_>>(), now);
                 }
             }

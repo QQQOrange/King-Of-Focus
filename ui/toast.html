@@ -83,9 +83,14 @@
   <div class="card" id="card">
     <div class="ico" id="ico">王</div>
     <div class="body">
-      <div class="t" id="title">已被拦截</div>
-      <div class="s" id="sub">正在关闭…</div>
-      <div class="tag" id="tag">自律模式 · 时间表内</div>
+      <!--
+        这里刻意留空：真正的标题/正文由 toast.js 收到后端事件后写入。
+        以前写死了「已被拦截 / 正在关闭… / 自律模式 · 时间表内」，
+        英文界面的第一帧会闪出一句中文。
+      -->
+      <div class="t" id="title"></div>
+      <div class="s" id="sub"></div>
+      <div class="tag" id="tag"></div>
     </div>
   </div>
   <div class="bar"><i id="bar"></i></div>

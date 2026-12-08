@@ -29,6 +29,11 @@ NODE_HINTS = [
 PY_HINTS = [r"D:\Local AI\image\python_embeded\python.exe"]
 CARGO_HINTS = [r"C:\Users\64381\.cargo\bin\cargo.exe"]
 GRADLE_HINTS = [r"C:\dev\gradle-8.9\bin\gradle.bat"]
+# 仓库里现在自带 wrapper（gradlew.bat）：gradle 版本由 gradle-wrapper.properties 钉死，
+# 不依赖"这台机器恰好装过哪个 gradle"。以前只认 C:\dev\gradle-8.9 这种机器专属
+# 路径，换台电脑或把目录挪走，Android 门禁就直接"跳过"——而"跳过"在输出里是个
+# 绿点，很容易被当成"跑过了"。
+GRADLEW = os.path.join(ROOT, "android", "gradlew.bat")
 
 
 def find(name: str, hints: list[str]) -> str | None:
@@ -68,12 +73,14 @@ def gates(android: bool) -> list[tuple[str, list[str], str, str]]:
         ("WebDAV 地址", node_tool("check_dav_url.js"), ROOT, "URL 归一化"),
     ]
     if android:
+        # 优先仓库自带的 wrapper；其次才是机器上装的 gradle
+        gradle_cmd = GRADLEW if os.path.isfile(GRADLEW) else (GRADLE or "gradle")
         g.append(
             (
                 "Android 单测",
-                [GRADLE, "testDebugUnitTest", "--no-daemon", "--console=plain"],
+                [gradle_cmd, "testDebugUnitTest", "--no-daemon", "--console=plain"],
                 os.path.join(ROOT, "android"),
-                "gradle testDebugUnitTest",
+                "gradlew testDebugUnitTest",
             )
         )
     return g
@@ -93,8 +100,10 @@ def main() -> int:
         if not os.path.isdir(cwd):
             rows.append((name, "跳过", "目录不存在"))
             continue
-        if not os.path.isfile(cmd[0]) and shutil.which(cmd[0]) is None:
-            rows.append((name, "跳过", f"找不到 {cmd[0]}"))
+        if not cmd[0] or (not os.path.isfile(cmd[0]) and shutil.which(cmd[0]) is None):
+            # 以前这里对 None 调 os.path.isfile 会抛 TypeError，整条命令挂掉，
+            # 连已经跑完的那几道门禁结果都看不到。
+            rows.append((name, "跳过", f"找不到 {cmd[0] or '（未配置）'}"))
             continue
         start = time.time()
         env = dict(os.environ)

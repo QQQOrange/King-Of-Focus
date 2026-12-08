@@ -39,7 +39,12 @@ object CloudAuto {
 
         val app = ctx.applicationContext
         Thread {
-            val msg = runCatching {
+            // 成败要**显式**带出来，不能靠回读提示语判断。
+            // 以前写的是 `msg.startsWith("已")` —— 英文界面下提示语是
+            // "Auto-backed up (...)"，这个前缀永远不成立，于是英文用户的
+            // 「上次同步时间」永远停在旧值，界面一直显示"很久没同步"。
+            // 顺手把（ ）统一成半角：英文串里拼全角右括号，看着像乱码。
+            val result: Pair<Boolean, String>? = runCatching {
                 val cur = Store.current
                 val list = (CloudSync.list(cur.cloud) as? CloudSync.Outcome.Ok)?.entries.orEmpty()
                 val remote = list.firstOrNull { it.name == CloudSync.AUTO_NAME }
@@ -50,19 +55,25 @@ object CloudAuto {
                     val doc = Portable.toDoc(cur, Build.MODEL ?: "Android", appVersion(app))
                     val body = Portable.seal(Portable.render(doc), cur.backup.password)
                     when (val r = CloudSync.put(cur.cloud, CloudSync.AUTO_NAME, body)) {
-                        is CloudSync.Outcome.Err -> r.message
-                        is CloudSync.Outcome.Ok -> Loc.p("Auto-backed up (", Loc.p("Auto-backed up (", Loc.p("Auto-backed up (", "已自动备份（"))) + stamp() + "）"
+                        is CloudSync.Outcome.Err -> false to r.message
+                        is CloudSync.Outcome.Ok ->
+                            true to Loc.p("Auto-backed up (${stamp()})", "已自动备份（${stamp()}）")
                     }
                 }
-            }.getOrElse { Loc.p("Auto backup failed: ${it.message ?: "unknown error"}", Loc.p("Auto backup failed: ${it.message ?: "unknown error"}", Loc.p("Auto backup failed: ${it.message ?: "unknown error"}", "自动备份失败：${it.message ?: "未知错误"}"))) }
+            }.getOrElse {
+                false to Loc.p(
+                    "Auto backup failed: ${it.message ?: "unknown error"}",
+                    "自动备份失败：${it.message ?: "未知错误"}",
+                )
+            }
 
-            if (msg != null) {
+            if (result != null) {
+                val (ok, msg) = result
                 Store.update { c ->
                     c.copy(
                         cloud = c.cloud.copy(
                             lastStatus = msg,
-                            lastSync = if (msg.startsWith("已")) System.currentTimeMillis() / 1000
-                            else c.cloud.lastSync,
+                            lastSync = if (ok) System.currentTimeMillis() / 1000 else c.cloud.lastSync,
                         ),
                     )
                 }

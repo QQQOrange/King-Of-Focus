@@ -69,9 +69,9 @@ object NotifyPlan {
     fun preAlertText(secondsToStart: Long, sleep: Boolean = false): String {
         val mins = ((secondsToStart.coerceAtLeast(0) + 59) / 60).coerceAtLeast(1)
         return if (sleep) {
-            Loc.p("Sleep hours start in $mins min; the whole phone will be locked first.", Loc.p("Sleep hours start in $mins min; the whole phone will be locked first.", Loc.p("Sleep hours start in $mins min; the whole phone will be locked first.", "还有 $mins 分钟进入睡眠时段，整台手机会先锁上。")))
+            Loc.p("Sleep hours start in $mins min; the whole phone will be locked first.", "还有 $mins 分钟进入睡眠时段，整台手机会先锁上。")
         } else {
-            Loc.p("The lock starts in $mins min — wrap up what you are doing.", Loc.p("The lock starts in $mins min — wrap up what you are doing.", Loc.p("The lock starts in $mins min — wrap up what you are doing.", "还有 $mins 分钟进入锁机时段，先把手上的事收个尾。")))
+            Loc.p("The lock starts in $mins min — wrap up what you are doing.", "还有 $mins 分钟进入锁机时段，先把手上的事收个尾。")
         }
     }
 

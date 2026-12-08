@@ -74,6 +74,9 @@ pub fn toast(app: &AppHandle, kind: &str, title: &str, body: &str, tag: &str, se
             "body": body,
             "tag": tag,
             "secs": secs,
+            // 页面里的兜底文案（标题/标签为空时用）也得说对语言，
+            // 不然英文界面偶尔会闪一句中文出来。
+            "lang": if is_en(app) { "en" } else { "zh" },
         }),
     );
     let _ = w.show();
@@ -105,7 +108,7 @@ pub fn toast(app: &AppHandle, kind: &str, title: &str, body: &str, tag: &str, se
 static TOAST_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// 当前是不是英文界面。通知也属于界面的一部分，跟着设置页的选择走。
-fn lang_en(app: &AppHandle) -> bool {
+pub fn is_en(app: &AppHandle) -> bool {
     app.state::<std::sync::Arc<crate::shared::Shared>>()
         .config()
         .settings
@@ -113,12 +116,25 @@ fn lang_en(app: &AppHandle) -> bool {
         == "en"
 }
 
+/// 按界面语言二选一，返回中文或英文。
+///
+/// 通知是界面的一部分：设置里选了英文，弹出来的却还是中文，那等于没做。
+/// 所有 toast 的标题/正文都从这里过一遍，别再各写各的 `if en { ... } else { ... }`。
+/// （原来 `blocked_app`/`blocked_website` 是这么写的，其它 10 处全中文裸字符串。）
+pub fn tr(app: &AppHandle, zh: &str, en: &str) -> String {
+    if is_en(app) {
+        en.to_string()
+    } else {
+        zh.to_string()
+    }
+}
+
 /// 应用被拦截时的通知（带去重）
 pub fn blocked_app(app: &AppHandle, label: &str, rule: &str) {
     if !allow(&format!("app:{label}"), Duration::from_millis(1500)) {
         return;
     }
-    let en = lang_en(app);
+    let en = is_en(app);
     let body = if en {
         format!(
             "<b>{}</b><br>Discipline is active — this app is about to be closed.",
@@ -144,7 +160,7 @@ pub fn blocked_site(app: &AppHandle, url: &str, rule: &str) {
         .chars()
         .take(56)
         .collect::<String>();
-    let en = lang_en(app);
+    let en = is_en(app);
     let body = if en {
         format!(
             "<b>{}</b><br>Discipline is active — this site is about to be closed.",

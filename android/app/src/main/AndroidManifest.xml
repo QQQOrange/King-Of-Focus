@@ -42,10 +42,23 @@
         桌面端没有这条限制，所以默认拒绝会造成"电脑能同步、手机不能"。
         安全靠界面提示：填 http:// 时明确写出"明文传输，建议用 https"。
     -->
+    <!--
+        关掉系统自动备份（allowBackup=false，见下面的 <application>）。
+
+        配置（规则、时段、积分、解锁时间戳）存在 filesDir/kof/config.json，
+        原来的 backup_rules 把整个 file 域都 include 了 —— 也就是整份配置
+        会跟着 Google 云备份跑，恢复时**绕过**应用内的那道闸：
+        `Portable.overwriteBlocked()` 在自律时段里禁止整份替换配置，而系统级
+        恢复根本不走应用代码。于是一条还原路径能把「刚锁上之前的配置」
+        盖回来，锁就白上了；同理也可以把已经花掉的积分还原回去。
+
+        真要迁移/备份有两套带闸的通道：手动导出（可选密码加密）+ 云同步，
+        都比"偷偷整份还原"更安全。
+    -->
     <application
         android:usesCleartextTraffic="true"
         android:name=".KofApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"

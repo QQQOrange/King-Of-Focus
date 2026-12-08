@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>睡眠时间</title>
+<!--
+  睡眠锁屏的**副屏**遮罩页。
+
+  主屏由 sleep.html 负责（倒计时界面），其余每块显示器各开一个本页窗口，
+  纯黑铺满，不放任何文字 —— 副屏上不该出现第二个倒计时，也不该出现按钮，
+  它唯一的作用是"让这块屏也不能用"。
+
+  这个文件必须存在且不能删：sleep.rs 里 sync_extra_covers() 用
+  WebviewUrl::App("sleep-blank.html") 创建副屏窗口，页面 404 会露出白底。
+-->
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    height: 100%;
+    margin: 0;
+    background: #000;
+    overflow: hidden;
+    /* 副屏遮罩不该被选中、不该有光标，看起来就像屏被关了 */
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: default;
+  }
+</style>
+</head>
+<body></body>
+</html>

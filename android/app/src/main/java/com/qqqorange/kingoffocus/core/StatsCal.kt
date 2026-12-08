@@ -115,7 +115,7 @@ object StatsCal {
             out.add(
                 Slice(
                     key = "__rest",
-                    label = Loc.p("${rest.size} others", Loc.p("${rest.size} others", Loc.p("${rest.size} others", "其他 ${rest.size} 项"))),
+                    label = Loc.p("${rest.size} others", "其他 ${rest.size} 项"),
                     secs = rest.sumOf { it.second },
                     colorSlot = limit,
                 ),
