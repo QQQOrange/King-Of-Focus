@@ -8,7 +8,7 @@
 //! 唯一勉强沾边的是窗口的 `CloseRequested`（Alt+F4 会发 WM_CLOSE），
 //! 但那条路被两条业务规则堵死：
 //!   1. `close_to_tray = true` → `prevent_close()` + 隐藏到托盘
-//!   2. 自律时段 / 专注段内 → `guard::exit_blocked()` → 拒绝退出
+//!   2. 自律时段 / 专注段内 → `discipline::exit_blocked()` → 拒绝退出
 //! 于是用户按「强制退出」键，程序纹丝不动。
 //!
 //! 现在的做法：
@@ -414,9 +414,9 @@ pub fn force_quit(app: &AppHandle, shared: &Shared) -> bool {
     }
     // 固化锁定期间同样退不掉 —— 这正是「固化」的意义，界面文案也明确承诺过。
     // 以前这里只查 session_quit_hint（会话内是否允许退出），而固化判定在
-    // guard::exit_blocked 里，只有托盘「退出」走那条路；于是热键 / Alt+F4 /
+    // discipline::exit_blocked 里，只有托盘「退出」走那条路；于是热键 / Alt+F4 /
     // 设置页「立即退出」都能在固化期间把程序关掉，固化形同虚设。
-    let info = crate::guard::lock_info(&cfg_now);
+    let info = crate::discipline::lock_info(&cfg_now);
     if info.locked {
         // 规则名来自配置（可以从备份 / 云端同步恢复进来），而通知窗是
         // `innerHTML = body` 渲染的，webview 又是 withGlobalTauri + csp:null ——

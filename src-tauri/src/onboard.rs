@@ -170,10 +170,10 @@ pub fn apply(
 
     // 新手引导是"一键换排班"：不设防的话它就是一条绕过固化的后门 ——
     // 设置页里随时能重走一遍，点完就把正在生效的方案换掉，硬锁当场解除。
-    if let Some(why) = crate::guard::discipline_violation(&shared.config(), &c) {
+    if let Some(why) = crate::discipline::discipline_violation(&shared.config(), &c) {
         return Err(why);
     }
-    if crate::guard::is_locked(shared) {
+    if crate::discipline::is_locked(shared) {
         return Err("自律固化中，现在不能改排班".into());
     }
     save_cfg(shared, c)?;
@@ -271,10 +271,10 @@ pub fn trial(shared: &Shared, minutes: u32) -> Result<Value, String> {
 
     // 试用的作用是把当前这一小时改成 25/5 —— 这正是"改时长逃逸"要防的事，
     // 所以和 apply 走同一道闸。
-    if let Some(why) = crate::guard::discipline_violation(&shared.config(), &c) {
+    if let Some(why) = crate::discipline::discipline_violation(&shared.config(), &c) {
         return Err(why);
     }
-    if crate::guard::is_locked(shared) {
+    if crate::discipline::is_locked(shared) {
         return Err("自律固化中，现在不能开始试用".into());
     }
     save_cfg(shared, c)?;

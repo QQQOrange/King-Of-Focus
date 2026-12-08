@@ -2,53 +2,11 @@ use crate::model::{
     default_quote_feeds, ClockCfg, ClockProfile, Config, QuoteFeed, SleepCfg,
     DEFAULT_CLOCK_PROFILE_ID, MAX_CLOCK_PROFILES,
 };
-use std::path::PathBuf;
-use std::sync::OnceLock;
 
-pub const DATA_FOLDER: &str = "king of focus data";
-
-/// 便携模式：所有数据都放在 exe 同级的 `king of focus data` 里。
-/// 只有该目录不可写（比如装在 Program Files）时才退回 %APPDATA%。
-fn resolve_data_dir() -> PathBuf {
-    if let Ok(exe) = std::env::current_exe() {
-        if let Some(dir) = exe.parent() {
-            let p = dir.join(DATA_FOLDER);
-            if std::fs::create_dir_all(&p).is_ok() {
-                let probe = p.join(".write-test");
-                if std::fs::write(&probe, b"kof").is_ok() {
-                    let _ = std::fs::remove_file(&probe);
-                    return p;
-                }
-            }
-        }
-    }
-    let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
-    let dir = PathBuf::from(base).join("KingOfFocus");
-    let _ = std::fs::create_dir_all(&dir);
-    dir
-}
-
-static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
-
-/// 正式数据目录（测试模式下也不变，用于合并/回滚）
-pub fn prod_data_dir() -> PathBuf {
-    DATA_DIR.get_or_init(resolve_data_dir).clone()
-}
-
-/// 当前生效的数据目录：测试模式下切到 `<生产目录>/test`
-pub fn data_dir() -> PathBuf {
-    let d = if crate::testmode::on() {
-        crate::testmode::test_dir()
-    } else {
-        prod_data_dir()
-    };
-    let _ = std::fs::create_dir_all(&d);
-    d
-}
-
-pub fn config_path() -> PathBuf {
-    data_dir().join("config.json")
-}
+/// 路径计算搬到了 `paths.rs`（`logs` / `testmode` 也要用，它们不该反过来依赖"配置"）。
+/// 这里 re-export 一次，20 多个调用点一行都不用改。
+pub use crate::paths::{config_path, data_dir, prod_data_dir};
+pub(crate) use crate::paths::unique_tmp;
 
 pub fn load() -> Config {
     let p = config_path();
@@ -158,17 +116,6 @@ fn write_atomic(cfg: &Config) -> Result<(), String> {
         let _ = std::fs::remove_file(&tmp);
         format!("替换配置失败: {e}")
     })
-}
-
-/// 生成同目录下的唯一临时文件名（进程号 + 自增序号）。
-pub(crate) fn unique_tmp(p: &std::path::Path) -> PathBuf {
-    static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-    let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let name = p
-        .file_name()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_else(|| "tmp".into());
-    p.with_file_name(format!(".{name}.{}.{}.tmp", std::process::id(), n))
 }
 
 /// 「进入自律时间自动打开」的归一化。

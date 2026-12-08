@@ -19,13 +19,19 @@ pub fn on() -> bool {
     ON.load(Ordering::Relaxed)
 }
 
+/// 改状态时同步告诉 `paths` 一份。
+///
+/// `paths::data_dir()` 要靠这个开关决定落在正式目录还是 `test/` 子目录，
+/// 而它不能反过来调 `testmode::on()` —— 那样 `cfg`/`logs`/`testmode`
+/// 又会围成一个圈（这正是这一版拆掉的环）。
 pub fn set(v: bool) {
     ON.store(v, Ordering::Relaxed);
+    crate::paths::set_test_mode(v);
 }
 
 /// 正式数据目录（不受测试模式影响）
 pub fn prod_dir() -> PathBuf {
-    crate::cfg::prod_data_dir()
+    crate::paths::prod_data_dir()
 }
 
 /// 测试数据目录
@@ -41,7 +47,7 @@ pub fn enter() -> Result<(), String> {
     let tcfg = td.join("config.json");
     if !tcfg.exists() {
         // 以正式配置为模板，测试里改坏了也不影响正式
-        let src = crate::cfg::config_path();
+        let src = crate::paths::config_path();
         if src.exists() {
             std::fs::copy(&src, &tcfg).map_err(|e| format!("创建测试配置失败：{e}"))?;
         }
@@ -61,9 +67,9 @@ pub fn exit(keep: bool) -> Result<(), String> {
         // 用户的规则、积分、令牌全在里面。先写临时文件再改名。
         let tcfg = td.join("config.json");
         if tcfg.exists() {
-            let dst = crate::cfg::prod_data_dir().join("config.json");
+            let dst = crate::paths::prod_data_dir().join("config.json");
             let data = std::fs::read(&tcfg).map_err(|e| format!("合并测试配置失败：{e}"))?;
-            let tmp = crate::cfg::unique_tmp(&dst);
+            let tmp = crate::paths::unique_tmp(&dst);
             std::fs::write(&tmp, data).map_err(|e| format!("合并测试配置失败：{e}"))?;
             std::fs::rename(&tmp, &dst).map_err(|e| {
                 let _ = std::fs::remove_file(&tmp);
@@ -76,7 +82,7 @@ pub fn exit(keep: bool) -> Result<(), String> {
         //    只含测试期间的几分钟。直接覆盖会把用户今天真实的用量换成这几分钟，
         //    而且没有留档。报告只补不删，按文件名覆盖是安全的（同名=同一份报告）。
         let src_stats = td.join("stats");
-        let dst_stats = crate::cfg::prod_data_dir().join("stats");
+        let dst_stats = crate::paths::prod_data_dir().join("stats");
         let src_days = src_stats.join("days");
         if src_days.is_dir() {
             let dst_days = dst_stats.join("days");
@@ -116,7 +122,7 @@ fn merge_tree(src: &PathBuf, dst: &PathBuf) -> Result<(), String> {
             // 统计日文件 / 报告也要走"临时文件 + 改名"：
             // 直接 copy 会把正式环境里的同名文件先截断，中途失败就丢一天的数据。
             let data = std::fs::read(&from).map_err(|x| x.to_string())?;
-            let tmp = crate::cfg::unique_tmp(&to);
+            let tmp = crate::paths::unique_tmp(&to);
             std::fs::write(&tmp, data).map_err(|x| x.to_string())?;
             if let Err(e) = std::fs::rename(&tmp, &to) {
                 let _ = std::fs::remove_file(&tmp);

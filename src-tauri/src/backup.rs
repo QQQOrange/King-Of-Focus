@@ -562,7 +562,7 @@ fn apply(shared: &Shared, text: &str, mode: &str, pass: Option<&str>) -> Result<
             cfg::sanitize(&mut remote);
             // 恢复备份 = 整份配置覆盖，必须和 save_config 走同一套纪律校验，
             // 否则自律时段里恢复一份"规则关闭"的旧备份就能绕过限制。
-            if let Some(why) = crate::guard::config_replace_blocked(&local, &remote) {
+            if let Some(why) = crate::discipline::config_replace_blocked(&local, &remote) {
                 return Err(why);
             }
             let n = remote.rules.len();
@@ -595,7 +595,7 @@ fn apply(shared: &Shared, text: &str, mode: &str, pass: Option<&str>) -> Result<
             }));
         }
         // 合并只会加东西，不该触发"整份覆盖"的固化锁；但仍要确认没把纪律改弱
-        if let Some(why) = crate::guard::discipline_violation(&local, &next) {
+        if let Some(why) = crate::discipline::discipline_violation(&local, &next) {
             return Err(why);
         }
         let n = next.rules.len();
@@ -626,7 +626,7 @@ fn apply(shared: &Shared, text: &str, mode: &str, pass: Option<&str>) -> Result<
         None => local.clone(),
     };
     let next = doc.to_config(&base);
-    if let Some(why) = crate::guard::config_replace_blocked(&local, &next) {
+    if let Some(why) = crate::discipline::config_replace_blocked(&local, &next) {
         return Err(why);
     }
     let n = next.rules.len();

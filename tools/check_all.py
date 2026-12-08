@@ -67,6 +67,8 @@ def gates(android: bool) -> list[tuple[str, list[str], str, str]]:
         ("前端 harness", node_tool("run_itest.js"), ROOT, "ui 的 DOM 级断言"),
         ("国际化覆盖", node_tool("check_i18n.js"), ROOT, "可见中文是否都有英文"),
         ("前后端接线", node_tool("check_wiring.js"), ROOT, "命令/参数/data-act 三者对齐"),
+        ("模块依赖", py_tool("check_modules.py"), ROOT, "Rust 模块之间不许有环"),
+        ("Android 文案", node_tool("check_android_i18n.js"), ROOT, "硬编码中文只减不增"),
         ("规则匹配", node_tool("test_matcher.js"), ROOT, "域名/进程名匹配语义"),
         ("更新清单", node_tool("test_update.js"), ROOT, "版本比较与清单解析"),
         ("跨设备格式", node_tool("check_portable.js"), ROOT, "备份格式两端一致"),

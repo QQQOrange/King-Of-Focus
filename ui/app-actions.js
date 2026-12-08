@@ -1132,7 +1132,10 @@ const Act = window.Act = {
   async forceQuit() {
     // 强制退出不弹确认框（语义就是"立刻走"），但要有一次防误触的确认，
     // 否则点一下界面就整个程序没了。
-    if (!confirm('确定要强制退出 King Of Focus 吗？\n（等同于按 Ctrl+Alt+F4）')) return;
+    // 这里不写 `\n`：确认框里那点换行不值得，而它会带来一个隐蔽的坑 ——
+    // 词典的 key 只能写成 `\\n`（字面量）或 `\n`（真实换行），两者对不上，
+    // 结果就是"键明明存在，英文界面里这句却一直是中文"。一行写完最省事。
+    if (!confirm('确定要强制退出 King Of Focus 吗？（等同于按 Ctrl+Alt+F4）')) return;
     try { await invoke('force_quit'); } catch (e) { toast(String(e), 'err'); }
   },
   async openCfg() { await invoke('open_config_dir'); },

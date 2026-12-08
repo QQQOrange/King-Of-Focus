@@ -6,6 +6,12 @@ use std::os::windows::ffi::OsStringExt;
 type Handle = *mut core::ffi::c_void;
 type Hwnd = *mut core::ffi::c_void;
 
+/// 创建进程时不弹控制台窗口。cmd / powershell / reg 之类的调用都要带。
+///
+/// 以前这个常量定义在 `guard.rs` 里，于是 `sleep.rs`（锁屏时拉起 shutdown）
+/// 为了一个数字反向 `use crate::guard` —— 而 guard 又要调 sleep 去锁屏。
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 const GWL_EXSTYLE: i32 = -20;
 const WS_EX_TOOLWINDOW: i32 = 0x0000_0080;
 const PROCESS_QUERY_LIMITED_INFORMATION: u32 = 0x1000;
@@ -38,6 +44,11 @@ extern "system" {
     fn PostMessageW(h: Hwnd, msg: u32, wp: usize, lp: isize) -> i32;
     fn ShowWindow(h: Hwnd, cmd: i32) -> i32;
     fn IsIconic(h: Hwnd) -> i32;
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    fn IsUserAnAdmin() -> i32;
 }
 
 #[repr(C)]
@@ -198,6 +209,15 @@ pub fn screen_apps() -> Vec<WinApp> {
         }
         map
     }
+}
+
+/// 当前进程是否以管理员身份运行。
+///
+/// 放在这里而不是 `cmds.rs`：`mask`（置顶/遮罩）、`diag`（自检报告）、
+/// `server`（本地 HTTP 接口）都要问这个问题，而它们都不该反向依赖"命令层"。
+/// 这本来就是一个纯 Win32 查询，跟"暴露给前端的命令"没有关系。
+pub fn is_admin() -> bool {
+    unsafe { IsUserAnAdmin() != 0 }
 }
 
 pub fn is_alive(pid: u32) -> bool {

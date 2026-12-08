@@ -167,7 +167,7 @@ pub fn select(
     }
 
     // ---- 4. 必须比当前运行的新 ----
-    if crate::update::cmp_ver(&version, current) <= 0 {
+    if crate::version::cmp_ver(&version, current) <= 0 {
         return Err(Problem::new(
             "E_NOT_NEWER",
             format!("清单里的 {version} 不比当前的 {current} 新"),

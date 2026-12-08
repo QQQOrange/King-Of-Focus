@@ -25,7 +25,7 @@ const TAIL_LINES: usize = 400;
 static FILE: Mutex<Option<std::fs::File>> = Mutex::new(None);
 
 pub fn dir() -> PathBuf {
-    crate::cfg::data_dir().join("logs")
+    crate::paths::data_dir().join("logs")
 }
 
 /// 启动时调用一次：建目录、开文件、必要时滚动。

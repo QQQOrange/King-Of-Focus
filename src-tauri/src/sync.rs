@@ -168,7 +168,7 @@ pub fn download(shared: &Shared) -> Result<String, String> {
     cfg::sanitize(&mut remote);
     // 下载 = 整份配置覆盖，必须过纪律校验：
     // 自律时段里自动同步拉到"规则已关闭"的云端配置，等于悄悄把纪律关掉。
-    if let Some(why) = crate::guard::config_replace_blocked(&c, &remote) {
+    if let Some(why) = crate::discipline::config_replace_blocked(&c, &remote) {
         return Err(why);
     }
     // 写盘失败必须上报：内存已经是新配置、磁盘还是旧的，重启后"恢复成功"就白做了。

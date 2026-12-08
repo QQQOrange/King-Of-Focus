@@ -58,7 +58,7 @@ pub fn report(shared: &Shared) -> String {
             "正式"
         }
     ));
-    s.push_str(&format!("管理员权限    {}\n", crate::cmds::is_admin()));
+    s.push_str(&format!("管理员权限    {}\n", crate::proc::is_admin()));
     s.push_str(&format!("数据目录      {}\n", crate::cfg::data_dir().display()));
     s.push_str(&format!(
         "配置文件      {}\n",

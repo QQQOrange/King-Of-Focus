@@ -29,16 +29,34 @@ const snakeToCamel = (s) => s.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase())
 
 /* ------------------------------------------------------------------ Rust */
 
-const rustFiles = fs.readdirSync(rustDir).filter((f) => f.endsWith('.rs'));
+// 递归读：以前只 readdirSync 一层。cmds.rs 一旦拆成 cmds/xxx.rs，
+// 那些文件就对这道闸**彻底隐形**——命令找不到定义 → 被当成"没注册"，
+// 或者更糟：闸门静悄悄变松，报告还是全绿。拆文件的人必须先修这里。
 const src = {};
-for (const f of rustFiles) src[f] = fs.readFileSync(path.join(rustDir, f), 'utf8');
+(function walk(dir, prefix) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? prefix + "/" + ent.name : ent.name;
+    if (ent.isDirectory()) walk(path.join(dir, ent.name), rel);
+    else if (ent.name.endsWith('.rs')) src[rel] = fs.readFileSync(path.join(dir, ent.name), 'utf8');
+  }
+})(rustDir, '');
 
 // generate_handler![...] → 注册表
 const mainSrc = src['main.rs'] || '';
 const handlerBlock = mainSrc.match(/generate_handler!\s*\[([\s\S]*?)\]/);
 const registered = new Set();
 if (handlerBlock) {
-  for (const m of handlerBlock[1].matchAll(/(?:cmds|[a-z_]+)::([a-z0-9_]+)/g)) registered.add(m[1]);
+  // 按逗号切条目，取**最后一段**路径。
+  // `cmds.rs` 拆成 `cmds/*.rs` 之后条目变成 `cmds::app::get_state`，
+  // 旧正则 `(?:cmds|[a-z_]+)::([a-z0-9_]+)` 会匹配到 `cmds::app`，
+  // 于是注册表里只有 8 个子模块名 —— 115 个 invoke 全部"未注册"却因为
+  // 比对的是另一张表而静悄悄通过。闸门变松比没有闸门更危险。
+  for (const raw of handlerBlock[1].split(',')) {
+    const entry = raw.replace(/\/\/[^\n]*/g, '').trim();
+    if (!entry) continue;
+    const seg = entry.split('::').pop().trim();
+    if (/^[a-z0-9_]+$/.test(seg)) registered.add(seg);
+  }
 } else {
   problems.push('main.rs 里找不到 generate_handler![...]，无法核对命令注册');
 }

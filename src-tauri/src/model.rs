@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// 更新清单里某一端的最新版本（检查更新时顺手缓存）。
 ///
@@ -1671,5 +1672,70 @@ mod tests {
         crate::cfg::sanitize(&mut c);
         let modes: Vec<&str> = c.rules.iter().map(|r| r.mode.as_str()).collect();
         assert_eq!(modes, vec!["blacklist", "whitelist", "both", "blacklist"]);
+    }
+}
+
+// ---- 使用统计的当日数据结构（`stats` 负责读写，`shared` 负责持有） ----
+
+/// 一段**连续使用**：当天的分钟数（0..1440，`t` 不含）。
+///
+/// 为什么还需要它：小时桶只回答"这一小时用了多久"，回答不了
+/// "几点到几点在用"——同一小时里先后用了两个软件，桶里看不出先后。
+/// 明细面板要的就是这个：`09:12–10:05`、`14:20–14:58` 这样一段一段。
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Span {
+    pub f: u16,
+    pub t: u16,
+}
+
+impl Span {
+    pub(crate) fn mins(&self) -> u16 {
+        self.t.saturating_sub(self.f)
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Acc {
+    pub label: String,
+    /// app | site
+    pub category: String,
+    pub secs: u64,
+    /// 24 个小时桶
+    pub hours: Vec<u32>,
+    /// 同一个域名下出现过的**页面标题**及各自秒数。
+    ///
+    /// 为什么要单独存：一个域名（b23.tv、github.com）下面可能是几十个不同标题的页面，
+    /// 只留最后一次看到的标题会让统计页的"名字"随采样时机乱跳。
+    /// 这里按标题累计，聚合时取最大的那个当主标题，同时能说出"共 N 个页面"。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub titles: BTreeMap<String, u64>,
+    /// 这条站点是用哪些浏览器打开的（浏览器显示名 → 秒数）。
+    ///
+    /// 为什么需要：同一个域名可能今天用 Chrome 看、明天用 Edge 看，
+    /// 统计页只说"bilibili.com"就丢了"我平时用哪个浏览器"这个信息。
+    /// 按浏览器累计，聚合时取最大的那个当主浏览器，界面上写成「标题（Chrome）」。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub browsers: BTreeMap<String, u64>,
+    /// 这一天里**连续使用**的时间段（按分钟）。未用过的 key 不会出现。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub spans: Vec<Span>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DayFile {
+    pub date: String,
+    pub on: BTreeMap<String, Acc>,
+    pub off: BTreeMap<String, Acc>,
+}
+
+impl DayFile {
+    pub fn new(date: String) -> Self {
+        DayFile {
+            date,
+            on: BTreeMap::new(),
+            off: BTreeMap::new(),
+        }
     }
 }

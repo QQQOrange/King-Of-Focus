@@ -79,14 +79,10 @@
     '打开遮罩': 'Open the mask',
     '去排时段': 'Plan a window',
     '遮罩已盖上：这一段只看目标窗口': 'Mask is up: only your target window is visible.',
-    '还没选过目标窗口，先选一次；之后这里就能一键盖上':
-      'No target window picked yet — pick one once, then this button works in one click.',
     '分心事件': 'Distractions',
     '今天被什么打断': 'What interrupted you today',
     '只记': 'Only ',
     '真的被拦下': 'actually blocked',
-    '的东西（应用被送回桌面、网页被关掉）。次数最多的那一个， 就是最值得关掉的那一个。':
-      ' things are counted (apps sent back to the desktop, pages closed). The top one is the one worth turning off.',
     '这一段开始前写的目标': 'What you planned for this session',
     '记录时间：': 'Showing: ',
     '周视图': 'Week',
@@ -127,8 +123,6 @@
     '读取分心事件失败：': 'Failed to load distractions: ',
     '已保存：HUD 按钮与提醒节奏立即生效':
       'Saved. The HUD button and reminder rhythm apply immediately.',
-    '分心事件待处理': 'Distractions to process',
-    '这一段结束了': 'This window is over',
     '删除': 'Delete',
     '设置': 'Settings',
     '帮助': 'Help',
@@ -173,7 +167,6 @@
     '启用 / 停用': 'Enable / Disable',
     '启用 / 停用自律时段': 'Enable / disable hours',
     '暂停': 'Pause',
-    '手写': 'Manual',
     '自定义': 'Custom',
     '全部': 'All',
     '查看项目主页': 'Project home',
@@ -188,9 +181,7 @@
     '关闭': 'Close',
     '编辑': 'Edit',
     '新增': 'Add',
-    '导入': 'Import',
     '导出': 'Export',
-    '知道了': 'Got it',
 
     /* —— 状态 / 短语 —— */
     '已开启': 'On',
@@ -199,7 +190,6 @@
     '已注册': 'Registered',
     '未安装': 'Not installed',
     '被停用': 'Disabled',
-    '已选中（整块同色）': 'Selected (one solid color)',
     '不会': "Won't",
     '当前已是管理员': 'Already elevated',
     '当前状态': 'Status',
@@ -227,7 +217,6 @@
     '每月报告': 'Monthly report',
     '每年报告': 'Yearly report',
     '自定义周期': 'Custom period',
-    '我写的': 'Mine',
     '激励语录': 'Motivation',
     '我的激励语录': 'My quotes',
 
@@ -243,8 +232,6 @@
     '用积分解锁': 'Unlock with points',
     '想临时放过自己？': 'Need a break?',
     '解除只有两条路：': 'Only two ways out:',
-    '用「总览 → 积分兑换」解锁，或者把自律规则开关关掉（固化了就关不掉）。':
-      'Redeem points in Overview, or switch the rules off (not possible while hard-locked).',
     '还在': 'still',
     '两种状态汇总': 'Both states combined',
     '只统计自律模式开启时段': 'Only while discipline is on',
@@ -253,9 +240,6 @@
     '共': 'in total',
     '个页面': 'pages',
     '合计': 'Total',
-    '官网': 'Website',
-    '本周专注': 'Focus this week',
-    '今日专注': 'Focus today',
 
     /* —— 自律时段 —— */
     '启用提醒': 'Enable reminders',
@@ -280,8 +264,6 @@
       'Only one set is active at a time. The switch on top controls discipline hours as a whole.',
     '换方案 = 换时间表 + 换管哪些分组。比如「工作日」那套只绑工作类， 「周末」那套只绑娱乐类，互不干扰。':
       'Switching a set switches both its timetable and which rules it governs.',
-    '同一天相邻的时段会连成一整块；块里的空白就是没选中的分钟':
-      'Adjacent windows on the same day merge into one block; gaps are unselected minutes.',
     /* —— 休息结束时的收尾 —— */
     '休息结束时的收尾': 'Break-end cleanup',
     '休息段里黑名单是放行的；回到学习的那一刻，把休息里开着的那些收起来。':
@@ -313,25 +295,16 @@
     '自律时段生效中，不能改': 'Locked while discipline hours are running',
     /* 完整图表的分步说明：被 <b> 切成多段，逐段翻 */
     '空白处按住拖动': 'Drag on empty space',
-    '= 新建一段（按当前粒度吸附，夹在 0:00–24:00，最少一格）；':
-      'to create a window (snaps to the current step, clamped to 0:00–24:00, at least one cell);',
     '在已有的条上按住拖动': 'Drag an existing strip',
-    '= 整段搬走，长度不变，撞到日界会贴边停下；':
-      'to move the whole window — same length, it stops at the day boundary;',
     '单击': 'Click',
-    '= 只记下选区，': 'only remembers the selection, ',
     '不改': 'never changes',
-    '时段的数量与结构；': 'the number or shape of windows;',
     '右键格子': 'Right-click a cell',
-    '= 细调专注 / 休息时长与起止分钟。': '= fine-tune focus/break length and start/end minutes.',
     '点任意一条会打开独立弹窗，用图表方式查看和调整时间分布。':
       'Tap any entry to open a chart and adjust the distribution.',
     '只影响「自律时段」页怎么排时间，不改变判定口径。':
       'Only affects how this page is laid out, not how blocking is decided.',
-    '每一次选择': 'Each selection',
     '每套时段还能各自绑定分组': 'Each set can bind its own rules',
     '没绑任何分组 = 全部生效（默认）': 'No rules bound = all rules apply (default)',
-    '无效的时段': 'Invalid window',
     '周一': 'Mon',
     '周二': 'Tue',
     '周三': 'Wed',
@@ -339,7 +312,6 @@
     '周五': 'Fri',
     '周六': 'Sat',
     '周日': 'Sun',
-    '周四·今': 'Thu·Now',
     '小时': 'h',
     '分钟': 'min',
     '秒': 's',
@@ -379,21 +351,17 @@
     '黑名单 + 白名单': 'Blocklist + Allowlist',
     '黑名单 + 白名单同时生效': 'Blocklist + allowlist together',
     '两者是包含关系': 'How the two relate',
-    '一条自律规则 = 一份名单 + 一张周时间表。': 'A rule = one list + one weekly schedule.',
     '名单里的软件 / 网站会被拦下，其余放行':
       'Listed apps and sites are blocked, everything else passes',
     '只有名单里的能用，其余一律拦掉': 'Only listed items are allowed, everything else is blocked',
     '名单里的照样拦，「例外」里的放行': 'Listed items are blocked; exceptions pass',
     '黑名单：名单里的软件 / 网站会被拦下，其余放行':
       'Blocklist: listed apps and sites are blocked, everything else passes',
-    '全局默认': 'Global default',
     '例外': 'Exception',
-    '例外的软件 / 网站': 'Exception apps / sites',
     '生效时间不在这里设：': 'Active hours are set elsewhere:',
     '自律规则只在': 'Rules only run',
     '：自律规则只在「自律时段」的专注段内生效， 其余时间（含番茄休息段）一律不拦。下面的开关可以先配好，到点自动生效。':
       ': rules only apply during focus windows, never during breaks. You can prepare them now; they take effect on schedule.',
-    '时间表全空 = 自律时间内全程生效': 'Empty schedule = active for the whole window',
     '时间表是在这之上再收窄——全空 = 自律时间内全程生效，画了格子就只在格子里生效。':
       'The schedule narrows it further: empty means the whole window, painted cells mean only those.',
     '内置': 'Built-in',
@@ -402,20 +370,15 @@
     '暂无生效自律规则。到「自律规则」里新建一条——它只会在自律时间内生效。':
       'No active rules. Create one under Rules — it only applies during discipline hours.',
     '当前没有生效的自律规则': 'No rule is active right now',
-    '修改立即生效': 'Changes apply immediately',
     '改动会立即生效；点保存才会写进配置，下次启动沿用':
       'Changes apply immediately; saving writes them to the config for next launch.',
-    '删除这条规则': 'Delete this rule',
-    '启用这条规则': 'Enable this rule',
     '固化': 'Hard lock',
     '已锁定': 'Locked',
-    '未绑定': 'Unbound',
     '绑定': 'Bind',
     '个软件': 'apps',
     '个网站': 'sites',
     '条例外': 'exceptions',
     '已恢复': 'Restored',
-    '已恢复默认': 'Reset to default',
 
     /* —— 专注遮罩 —— */
     '遮罩参数': 'Mask settings',
@@ -423,7 +386,6 @@
     '透明度': 'Opacity',
     '留白': 'Inset',
     '圆角': 'Corner radius',
-    '动画时长': 'Animation',
     '跟随系统': 'System',
     '浅色': 'Light',
     '深色': 'Dark',
@@ -467,7 +429,6 @@
       'The default is a public Nutstore folder; it is created automatically if missing. '
       + 'For other drives (Nextcloud, Synology, Aliyun) put your own URL here and click Save',
     // WebDAV 示例地址里的中文占位符
-    'https://dav.jianguoyun.com/dav/目录/': 'https://dav.jianguoyun.com/dav/folder/',
     'https://你的域名/remote.php/dav/files/用户名/目录/':
       'https://your-domain/remote.php/dav/files/username/folder/',
     '简体中文': 'Simplified Chinese',
@@ -497,11 +458,8 @@
     '演练模式': 'Dry run',
     '预览只是看一眼效果，会自动结束，不会改变主开关。':
       'Preview is temporary and does not change the main switch.',
-    '选一个目标窗口，其余区域被遮罩盖住，遮罩从窗口边缘扩散到铺满整块显示器。 透明度 / 留白 / 圆角 / 动画时长都能实时调。':
-      'Pick a target window and everything else is covered; the mask expands from the window edge. Opacity, inset, radius and duration are adjustable live.',
     '打开后不用选目标窗口：遮罩自动盯住':
       'No target needed: the mask follows',
-    '取消窗口置顶': 'Unpin window',
     '主窗口置顶': 'Keep main window on top',
     '摘掉其他置顶浮窗的“总在最前”属性': 'Drop the always-on-top flag of other floating windows',
     '点击遮罩空白处不穿透': 'Clicks on the mask do not pass through',
@@ -517,19 +475,15 @@
 
     /* —— 统计 / 报告 —— */
     '统计报告': 'Reports',
-    '报告在日/周/月/年结束后自动生成（程序没开会下次启动补齐），也可以手动生成。 三种口径：只看开启、只看未开启、两者汇总（同一应用/域名秒数直接相加）。':
-      'Reports are generated automatically after each period (catch-up on next launch), or on demand.',
     '开启下面的自动生成，或者点「立即生成」。':
       'Enable auto-generation below, or click Generate now.',
     '还没有生成过报告。': 'No reports yet.',
-    '暂无数据': 'No data',
     '这个时间段还没有数据。': 'No data for this period.',
     '统计每秒采样一次前台窗口，用一会儿就会有了。':
       'The foreground window is sampled every second; data appears shortly.',
     '保留在本地，可随时回看、导出或删除': 'Stored locally; view, export or delete anytime',
     '导出报告': 'Export report',
     '删除这份报告？': 'Delete this report?',
-    '原始日数据不受影响': 'Raw daily data is not affected',
     '自动生成设置': 'Auto-generation',
     '数据保留天数': 'Data retention',
     '超期的日文件与报告会在启动时清理': 'Expired files are pruned at startup',
@@ -537,12 +491,9 @@
       'Only the latest 240 entries are kept, with time, type, target and matched rule.',
     '还没有拦截记录。等你设置的时段到了，这里会出现被拦下的应用和网页。':
       'No blocks yet. Blocked apps and sites will appear here once your hours begin.',
-    '总量': 'Total',
     '平均': 'Average',
     '峰值': 'Peak',
-    '趋势': 'Trend',
     '分类': 'Category',
-    '全部应用': 'All apps',
 
     /* —— 云同步 / 备份 —— */
     '云同步': 'Cloud sync',
@@ -561,6 +512,11 @@
     '只把选中的那一块恢复出厂值，其它设置、规则、积分都不动。重置前会自动存一份快照，点「撤销」能回来。':
       'Restores only the selected section to its defaults — other settings, rules and points stay untouched. A snapshot is taken first, so you can undo.',
     '读取中…': 'Loading…',
+    // `quotaTxt` 在额度接口失败时是这句，以前没有对应词条，英文界面会漏中文。
+    '读取失败': 'Could not read',
+    '假期模式': 'Holiday mode',
+    '最近一次检查：还没检查过': 'Last check: never',
+    '，输入框始终是暗文。当前': ', the field always stays masked. Currently',
     '撤销上次重置': 'Undo last reset',
     '状态读取失败，不影响重置本身。': 'Could not read the reset state; resetting still works.',
     '还没有重置过任何分区。': 'No section has been reset yet.',
@@ -673,9 +629,11 @@
       'No backup password is set, so the exported file will be plaintext. Continue?',
     '删除这份备份文件？': 'Delete this backup file?',
     '读取失败：': 'Could not read: ',
-    '确定要强制退出 King Of Focus 吗？\\n（等同于按 Ctrl+Alt+F4）':
-      'Force-quit King Of Focus?\\n(Same as Ctrl+Alt+F4)',
     '正在打开…': 'Opening…',
+    /* 这句以前写作 `…吗？\\n（…`（字面量反斜杠 + n），而源码里是真实换行，
+       键存在但从来没匹配上 —— 英文界面里一直是中文。现在源码一行写完。 */
+    '确定要强制退出 King Of Focus 吗？（等同于按 Ctrl+Alt+F4）':
+      'Force-quit King Of Focus? (Same as Ctrl+Alt+F4)',
     '检测中…': 'Scanning…',
     '正在重新读取各浏览器的插件记录…': 'Re-reading extension records from each browser…',
     '正在打开资源管理器…': 'Opening File Explorer…',
@@ -723,24 +681,16 @@
     '查看云端备份 / 恢复': 'Browse cloud backups',
     '同步自律规则': 'Sync rules',
     '冲突时不会静默丢掉任何一边。': 'Conflicts never silently drop either side.',
-    '优先用云端': 'Prefer cloud',
-    '优先用本机': 'Prefer local',
-    '保持两边都留': 'Keep both',
-    '冲突处理': 'Conflicts',
     '云端备份': 'Cloud backup',
     '还没有本地备份。点「立即备份」生成第一份。':
       'No local backups yet. Click Back up now to create the first one.',
     '上传本机': 'Upload local',
-    '下载到本机': 'Download to local',
     '数据在哪？': 'Where is my data?',
     '配置文件': 'Config file',
     '数据': 'Data',
     '目录': 'Folder',
-    '已同步': 'Synced',
     '同步失败': 'Sync failed',
-    '备份失败': 'Backup failed',
     '恢复': 'Restore',
-    '恢复失败': 'Restore failed',
     /* —— 跨设备备份（桌面 ↔ 手机） —— */
     '导出跨设备备份…': 'Export cross-device backup…',
     '从文件恢复…': 'Restore from file…',
@@ -757,14 +707,6 @@
     '跨设备：导出的文件可以拷到手机上恢复，手机导出的也能拿回来。设了备份密码就是密文，没设就是明文 JSON。':
       'Cross-device: exported files restore on your phone, and phone backups restore here. With a backup password the file is encrypted; without one it is plain JSON.',
     '手机互通：': 'Phone ↔ PC: ',
-    '· 备份是两端共用的格式，设了备份密码就能在电脑和手机之间互相恢复。':
-      '· One shared format; with a backup password it restores on both PC and phone.',
-    '· 桌面端：「导出跨设备备份…」和「从文件恢复…」。':
-      '· PC: Export cross-device backup / Restore from file.',
-    '· 手机端：「设置 → 备份与恢复」，填同一个密码。':
-      '· Phone: Settings → Backup, same password.',
-    '· 恢复时选「覆盖」（整份替换）或「合并」（只补缺的）。':
-      '· On restore pick Overwrite (replace all) or Merge (fill the gaps).',
 
     /* —— 设置 —— */
     '提醒': 'Reminders',
@@ -820,20 +762,15 @@
     '自动生成设置': 'Auto-generation',
     '外观': 'Appearance',
     '语言': 'Language',
-    '语言与地区': 'Language',
-    '订阅支持': 'Support',
     '关于': 'About',
     '版本': 'Version',
     '检查更新': 'Check for updates',
-    '更新检测': 'Updates',
 
     /* —— 拖拽与语录设置 —— */
     '移动': 'Move',
     '调整': 'Resize',
     '选中 / 拖动中': 'Selected / dragging',
     '已放置（已保存）': 'Placed (saved)',
-    '同一个色相，只差 5% 明度：拖的时候亮一点点，松手后轻微加深就是存好了。同一天相邻的时段会连成一整块':
-      'Same hue, 5% darker once saved — dragging looks slightly brighter. Adjacent windows on one day merge into a single block.',
     '选中': 'Select',
     '这些句子会和联网取到的「一言」一起在 Hub 顶部轮换，每条都会标明来源。 最多 60 条、每条 120 字；这里改完立刻生效，不用打开 Hub。':
       'These rotate at the top of the Hub together with online quotes, each labelled with its source. Up to 60 lines of 120 characters; changes apply immediately.',
@@ -843,7 +780,6 @@
     /* —— 自定义浏览器 —— */
     '＋ 添加': '+ Add',
     '直接写一句新的': 'Write a new one',
-    '（来自 hitokoto.cn 公开接口）': ' (from the hitokoto.cn public API)',
     '内置句子': 'Built-in line',
     '自定义浏览器': 'Custom browser',
     '名称': 'Name',
@@ -868,7 +804,6 @@
     '已删除': 'Removed',
     '先给这个浏览器起个名字': 'Give this browser a name first',
     '先选择或粘贴主程序路径': 'Pick or paste the executable path first',
-    '最多登记 16 个自定义浏览器': 'Up to 16 custom browsers',
 
     /* —— 关于页 —— */
     '本版本更新时间': 'Released',
@@ -881,15 +816,12 @@
     '启动时检查 GitHub Releases，有新版本会弹窗提示；下载完成后自动退出、安装并重新启动。':
       'Checks GitHub Releases at launch and prompts when a newer version exists; then quits, installs and restarts.',
     '启动时检查更新': 'Check for updates at launch',
-    '最近一次检查：还没检查过': 'Last check: never',
     'GitHub 个人访问令牌': 'GitHub personal access token',
     '填了可以提升 API 额度（未登录 60 次/小时，登录后 5000 次/小时）':
       'Raises the API limit (60/h anonymous, 5000/h authenticated)',
-    '剩余额度 读取失败': 'Could not read the remaining quota',
     '刷新额度': 'Refresh quota',
     '令牌只保存在本机，界面上': 'The token stays on this machine and is',
     '不回显任何字符': 'never echoed',
-    '，输入框始终是暗文。当前': ', the field always stays masked. Currently',
     '未设置': 'not set',
     '。点': '. Click',
     '打开 GitHub 官方教程。': 'to open the official GitHub guide.',
@@ -905,11 +837,8 @@
     '平台标识': 'Platform ID',
     '当前版本': 'Current version',
     '只收桌面端安装包': 'Desktop packages only',
-    '（包名里的平台必须是本机）、': ' (the platform in the file name must be this machine), ',
     '包类型': 'package type',
     '版本号': 'version',
-    '（必须比当前新，且与包名一致）、': ' (must be newer than the current one and match the file name), ',
-    '（下载后逐字节核对）。': ' (verified byte by byte after download).',
     '停在提示上': 'stop at the warning',
     '检查失败：': 'Check failed: ',
 
@@ -924,7 +853,6 @@
     '未以管理员身份运行': 'Not running as administrator',
     '☾ 深色': '☾ Dark',
     '☀ 浅色': '☀ Light',
-    '◐ 跟随系统（深）': '◐ System (dark)',
     '◐ 跟随系统（浅）': '◐ System (light)',
     // 微缩图的星期表头只取一个字（周一 → 一），英文用两位缩写
     '一': 'Mo',
@@ -937,12 +865,8 @@
     '生效时段：': 'Active window: ',
     '（专注中）': ' (focus)',
     '生效中的自律规则：': 'Active rules: ',
-    '假期模式': 'Holiday mode',
     '不足 1 轮': 'less than 1 round',
     // 侧栏状态被 <b> 切成三段，逐段翻
-    '当前不在自律时间：自律规则不拦截，下一个选中时段：':
-      'Outside discipline hours; nothing is blocked. Next window: ',
-    '（本小时）': ' (this hour)',
     '自律规则：': 'Rules: ',
 
     /* —— 帮助 —— */
@@ -963,8 +887,6 @@
     '自动关闭它，并记一条拦截记录。装了插件且已启用则完全不受影响。':
       'closed automatically and logged. With the extension enabled this never happens.',
     '（因为无法确认网页是否违规）': '(the site cannot be verified)',
-    '自律规则里可以设「专注 N 分钟 / 休息 M 分钟」，循环锚点是从该时段的起点开始算。 休息期间这条自律规则不拦截，时间到自动锁回。':
-      'Rules can use a focus/break rhythm anchored to the start of each window; nothing is blocked during breaks.',
     '判定与检测说明': 'How it decides',
     '状态判定': 'State logic',
     '生效 = 主开关 OR（跟随自律 AND 自律生效中）':
@@ -1033,18 +955,12 @@
     '设了密码用 AES-256-GCM（两端都能开），没设密码就是明文 JSON——设置页会常驻一条警告。':
       'With a password it is AES-256-GCM (readable on both platforms); without one it is plaintext JSON, and Settings shows a permanent warning.',
     '改过备份密码？': 'Changed the backup password?',
-    '每秒采样一次前台窗口；按「自律模式开启 / 未开启」两套数据独立记录，互不混合。 前台是浏览器且插件上报过，就记到域名上，否则记到 exe 上。':
-      'The foreground window is sampled every second and recorded separately for discipline on/off. Browser activity is attributed to domains when reported, otherwise to the exe.',
     '摘要': 'Summary',
     '常见问题': 'FAQ',
     '拦截没反应？': 'Nothing gets blocked?',
     '网页没拦住？': 'Sites still open?',
     '支持范围': 'Supported',
     '支持': 'Supports',
-    '系统要求': 'Requirements',
-    '已知限制': 'Known limits',
-    '更新日志': 'Changelog',
-    '许可': 'License',
     '反馈': 'Feedback',
     '作者': 'Author'
   };
@@ -1301,7 +1217,6 @@
     '前一天': 'Previous day',
     '后一天': 'Next day',
     '取消聚焦': 'Clear focus',
-    '按时间轴看这一天做了什么': 'What you did today, on a timeline',
     // 同一段文本节点被换行折成两句，词条按"归一化后的整段"写
     '需要播放器支持 Windows 的系统媒体控件（浏览器与主流播放器都支持）； 点上面的「自查」可以看到当前识别到几个媒体会话、暂停了谁。':
       'The player must support Windows system media controls (browsers and mainstream players do); use "Self-check" above to see how many sessions were found and which one was paused.',
@@ -1320,7 +1235,6 @@
     '+ 新建': '+ New',
     '5 秒内': 'within 5 s',
     '= 一份软件 / 网站名单 + 一张周时间表。': '= one app/site list + one weekly schedule.',
-    '= 细调专注 / 休息时长与起止分钟。': '= fine-tune focus/break length and start/end minutes.',
     'Ctrl+Alt+K（留空=不注册）': 'Ctrl+Alt+K (empty = not registered)',
     '· 「云端 → 覆盖本机」是强制拉取，会丢掉本机未上传的改动，请谨慎使用。':
       '· "Cloud → Overwrite" force-pulls and discards local changes that were never uploaded.',
@@ -1331,11 +1245,7 @@
       '· Credentials stay in the local config file and are never uploaded.',
     '—— 自律接管期间主开关置灰（不能手动关），自律一结束立刻回到你自己按的状态， 两者不会再互相打架。':
       '— while discipline takes over the master switch is greyed out, then returns to your own setting.',
-    '① 到「自律规则」新建一条 → ② 加软件 / 加网站 → ③ 拖出它在自律时间内的生效范围。 打开开关后，':
-      '① Create a rule → ② add apps/sites → ③ paint when it applies. Once the switch is on,',
     '☾ 深色': '☾ Dark',
-    '。 专注每分钟 +1 分，解锁单价 15 分/分钟、当天第 n 次 ×1.4。':
-      '. 1 focus minute = +1 pt; unlocking costs 15 pt/min, ×1.4 per unlock that day.',
     '「自律时段」决定什么时候进入自律时间': 'Hours decide when discipline runs',
     '「跟随系统」会实时响应 Windows 的浅色 / 深色切换，不用重启。':
       'System follows the Windows light/dark setting live, no restart needed.',
@@ -1347,8 +1257,6 @@
     '不论开关，': 'Regardless of the switch,',
     '且没有': 'and no',
     '也行）。': 'works too).',
-    '云端备份走你自己的 WebDAV：上传后可以列出所有历史版本，任选一份恢复。 「立即同步」只同步自律规则和设置，不做版本归档。':
-      'Cloud backups use your own WebDAV: every version is listed and restorable. Sync now only syncs rules and settings.',
     '先把手上的这一段做完。': 'Finish what is in your hands first.',
     '全在软件目录的': 'all live under',
     '关掉则点击会穿透到被遮罩的窗口，方便临时操作，但点到别的应用会让它变成前台， 遮罩会跟着换目标。':
@@ -1391,8 +1299,6 @@
     '报告在周期结束后的': 'Reports are generated after each period at',
     '拖一下 / 点一下代表多少分钟。改成 10 分钟能排得更细，代价是日历更高、要滚动； 已经排好的时段不会被改动。':
       'How many minutes one drag/click covers. 10 min is finer but makes the calendar taller; existing windows stay untouched.',
-    '按下就是一段': 'Press to start a window',
-    '换一条（自己写的和联网的都会轮换）': 'Next (rotates your own and online quotes)',
     '推荐用「从运行中的程序添加」，一次点选最省事。': 'From running app is the quickest way.',
     '插件': 'Extension',
     '插件已启用': 'Extension enabled',
@@ -1406,7 +1312,6 @@
     '时段结束': 'Window ends',
     '时间戳，同步时': 'timestamp; on sync',
     '未找到主程序': 'App not found',
-    '本地备份在软件目录下的': 'Local backups live under',
     '检测到': 'Detected',
     '每 15 秒落盘一次，关掉窗口也不会丢。': 'Flushed every 15 s; closing the window loses nothing.',
     /* —— 睡眠管理 —— */
@@ -1437,10 +1342,7 @@
     '最大化': 'Maximized',
     '最小化': 'Minimized',
     '参数': 'Args',
-    '浏览器（可空）': 'Browser (optional)',
     '＋ 添加一项': '+ Add item',
-    '序号就是桌面上的从左到右顺序；窗口形式支持窗口化 / 最大化 / 最小化。':
-      'The number is the left-to-right order on screen; window mode supports windowed / maximized / minimized.',
     '网页的「已打开就切过去」靠窗口标题里的域名判断，属于尽力而为；判不出来会新开一个标签页。':
       'For web pages, "switch to it if already open" matches the domain in the window title — best effort; otherwise a new tab opens.',
     '最多 12 项；网页必须是 http(s) 地址': 'Up to 12 items; web addresses must be http(s)',
@@ -1454,8 +1356,6 @@
       'Every day suits a fixed routine; workdays only suits later weekends; pick-days suits something like "early sleep on Sunday only".',
     '切周期只改「哪几天生效」，时间、锁屏、开机后多久关机都不会被改动。':
       'Switching the repeat only changes which days apply — times, locking and the countdown stay untouched.',
-    '每段还有自己的「睡眠结束后自动启动」：默认关闭，打开后按清单打开软件 / 网页，睡眠结束后自动拉起。':
-      'Each window also has its own "launch after sleep": off by default; once on it opens the listed apps / pages when that window ends.',
     '每天': 'Every day',
     '仅工作日': 'Workdays only',
     '指定': 'Pick days',
@@ -1470,8 +1370,6 @@
     '关机': 'Shut down',
     '不锁': 'No lock',
     '不关': 'No shutdown',
-    '至少保留一段；完全不想管就把右上角的开关关掉':
-      'Keep at least one window; switch off the toggle at the top right if you want none at all.',
     '至少要选一天；想每天都生效请切到「每天」':
       'Pick at least one day; use "Every day" if it should always apply.',
     '最多 8 段睡眠，先删掉一段': 'At most 8 sleep windows; remove one first.',
@@ -1487,10 +1385,6 @@
     '限制功能': 'Lock down',
     '睡眠时段内全屏锁定（关掉就只剩倒计时关机）': 'Full-screen lock during sleep hours (off = countdown only)',
     '保存睡眠设置': 'Save sleep settings',
-    '判定只看当前时刻是否在睡眠时段内，与自律时段、自律规则完全独立。':
-      'Only the current time decides; independent of discipline hours and rules.',
-    '关机指令发出后 30 秒内仍可用积分解锁撤回；解锁到期后如果还在时段内，会重新开始倒计时。':
-      'Points can still cancel the shutdown within 30 s; once an unlock expires inside the window the countdown restarts.',
     '（价格填 0 = 这段睡眠不许用积分解锁）': '(0 = points unlock disabled)',
     '未启用：睡眠时段内开机不会被限制': 'Off: booting during sleep hours is not restricted',
     '在睡眠时段内（未锁定：请检查「锁定屏幕」开关或测试模式）':
@@ -1501,12 +1395,10 @@
     '（只锁定，不关机）': '(lock only, no shutdown)',
     '这段睡眠没有开启积分解锁': 'Points unlock is disabled',
     '积分不够': 'Not enough points',
-    '解锁到期后如果还在睡眠时段内，会自动重新锁定。': 'When the unlock expires inside the window it locks again automatically.',
     '显示范围': 'Shown range',
     '从': 'From',
     '到': 'To',
     '全天': 'Full day',
-    '睡眠时段已用积分解锁至': 'Sleep hours unlocked until',
     /* —— 积分 / 帮助 / 关于（右键语义、睡眠、显示范围）—— */
     '专注 1 分钟 = 1 分。': '1 focus minute = 1 point.',
     '积分只用来解开正在生效的那一段时间：自律时段按分钟买，睡眠时段按整段买断。':
@@ -1576,27 +1468,14 @@
     '图表显示范围；睡眠时段（锁定 + 倒计时关机 + 积分解锁）':
       'Chart display range; sleep hours (lock + countdown shutdown + points unlock)',
     /* —— 语录来源 —— */
-    '卡片里还有「睡眠结束后自动启动」：默认关闭，打开后可以按星期配一组要打开的软件 / 网页，睡眠结束后自动拉起。':
-      'The card also has "Launch after sleep": off by default; once on you can list apps / pages (optionally per weekday) to open when sleep hours end.',
     '软件名': 'app name',
     '页面标题': 'page title',    '统计页显示的是': 'The stats page shows the',
     '（取自程序版本信息）和': '(read from the exe version info) and the',
     '，同一个网址下的多个页面会按网址归并成一行。': '; pages under the same domain are merged into one row.',    '睡眠结束后自动启动': 'Launch after sleep',
-    '睡眠时段结束后，等系统真的恢复过来，按下面的清单打开软件 / 网页。':
-      'When sleep hours end and the system is really back, open the apps / pages listed below.',
-    '默认关闭；每一轮只跑一次，重复启动会被拦掉。':
-      'Off by default; each round runs once — repeated launches are suppressed.',
-    '恢复后等待': 'Wait after resume',
-    '秒再启动': 's before launch',
-    '叫醒系统': 'Wake the system',
-    '到点把电脑从睡眠里叫醒（需要管理员权限；失败也不影响你已经醒着的场景）':
-      'Wake the machine from sleep at that moment (needs admin; if it fails, the already-awake case still works)',
     '软件': 'Apps',
     '网页': 'Sites',
     '启动参数（可空）': 'Arguments (optional)',
     '＋ 添加一项': '+ Add an item',
-    '星期不选 = 每天；软件请填 exe 全路径。': 'Leave weekdays empty for every day; use the full exe path for apps.',
-    '删除没保存成功': 'Delete was not saved',
     '开关没保存成功': 'The switch was not saved',
         '完整展示': 'Fit all',
     '开': 'On',
@@ -1622,7 +1501,6 @@
     '我的语录': 'My quotes',
     '内置精选': 'Curated picks',
     '一言 · 励志': 'Hitokoto · Motivation',
-    '一言 · 诗词': 'Hitokoto · Poetry',
     '离线 · 本地精选': 'Offline · curated',
     '来源': 'Source',
     '语录来源': 'Quote sources',
@@ -1665,10 +1543,7 @@
     '同时设为通用时长（之后新选的时段沿用）': 'Also save as the default rhythm',
     '休息期间不拦截、不遮罩；排不满 60 分钟的尾段算继续专注。':
       'Breaks are never blocked or masked; a short tail counts as more focus.',
-    '这一格是': 'This cell is ',
     '空白的': 'empty',
-    '）没选中）。应用会把它选上；只想改别的范围请在图上拖一段，再右键那一段。':
-      '). Applying selects it; to edit a range, drag it on the chart first.',
     '起止分钟只对': 'Start/end minutes apply to ',
     '这一格': 'this cell',
     '生效：0 和 60 就是整小时（例如 8:15–8:45）。': ' only: 0 and 60 mean the whole hour (e.g. 8:15–8:45).',
@@ -1691,8 +1566,6 @@
     '每日时长': 'Daily time',
     '每次选择': 'Per selection',
     '没找到主程序，点这里手动指定 .exe': 'App not found — click to pick the .exe manually',
-    '注意：固化只在自律时间内生效，且自律时段本身的结束时间就是最晚解封时刻，不会把自己永久锁死。':
-      'Note: hard lock only applies during hours and never outlives the window itself.',
     '浏览器守护': 'Browser guard',
     '浏览器插件还没就绪': 'Extension not ready',
     '浏览器插件：未连接': 'Extension: not connected',
@@ -1770,8 +1643,6 @@
     '（窗口在前台时': '(while the window is in front',
     '（自律时段的专注段）内生效，其余时间一律静默。':
       '(focus windows of your hours); silent otherwise.',
-    '， 今天第 n 次解锁单价 ×1.4（第 1 次 15，第 2 次 21，第 3 次 29）。':
-      ', and ×1.4 per unlock that day (15, then 21, then 29).',
     '， 像 lazytyper 那种小横条会被一次性盖住，不再来回闪。 同时也能拦住以管理员运行的程序。':
       ', so floating bars like lazytyper are covered once and stop flickering. Elevated apps are covered too.',
     '， 在': ', in',
@@ -1783,18 +1654,12 @@
       'With a backup password it is AES-256-GCM ciphertext (opens on PC and phone alike); without one it is plaintext (we warn you when creating it).',
     '只保留最近 10 份、7 天内的。同一份文件拿到哪台设备都能恢复，没有「只认本机」那一档。':
       'Only the latest 10 within 7 days are kept. The same file restores on any device — there is no "this-device-only" tier.',
-    '设了密码用 AES-256-GCM（两端都能开），没设密码就是明文 JSON（生成时会提醒）。':
-      'AES-256-GCM when a password is set (opens on either platform), plaintext JSON otherwise (we warn you).',
     '只保留最近 10 份、7 天内的，超出自动删。':
       'Only the latest 10 within 7 days are kept; anything older is deleted.',
-    '· 两端导出的是同一种文件：同样的字段、同样的加密信封，不区分来源设备。':
-      '· Both platforms export the very same file: same fields, same encryption envelope, no source-device distinction.',
     '，只留它可见、其他全压暗。 切换窗口时洞口平滑移过去，拖动 / 缩放时 1:1 完全跟手。':
       ', leaving it visible and dimming the rest. The hole follows switches and tracks drags 1:1.',
     '，可在设置里调整。报告可以随时点开回看，也可以手动删除。':
       ', adjustable in Settings. Reports can be opened or deleted anytime.',
-    '，可在遮罩页改，被占用会报错）； 或者「进入指定应用自动开启」——切到这些应用就自己盖、切走自动关。':
-      ', editable on the mask page) or start automatically for specific apps.',
     '，唯一区别是自律模式可以随时开关。 配置与统计写在独立目录，退出时可选「保留」或「丢弃」，都不会污染正式数据。':
       '; the only difference is discipline can be toggled freely. Config and stats go to a separate folder.',
     '，整个文件夹拷走就能迁移。': '; copy the whole folder to migrate.',
@@ -1812,8 +1677,6 @@
     '：只有名单，没有自己的时间表。它': ': just a list, no schedule of its own. It',
     '：启动时全量扫一次；之后后台每 20 秒刷新一次缓存；打开本页或点「重新检测」立即扫。 自律时段里每个轮询周期（默认 1 秒）都会用最新缓存判定一次。':
       ': full scan at startup, cache refreshed every 20 s, immediate rescan here. Re-evaluated every polling cycle (1 s).',
-    '：按住后立刻选中一格（15 分钟），不松手上下滑就能伸缩， 经过的时间自动并入同一段；拖动中显示起止时间与总时长，到 0 点 / 24 点会提示。':
-      ': press to select one cell (15 min), keep holding and drag to extend; limits at 0:00 / 24:00.',
     '：自律时间之外的时段、以及番茄休息段，自律规则都不拦。':
       ': rules never block outside hours or during breaks.',
     '；否则只在画出来的格子里生效。 时间表按周循环，下周自动重复；要让每天一样，就在「时间表」里点「周一 → 全部」。 每条自律规则都有明确的':
@@ -1860,6 +1723,9 @@
     /* —— 积分 / 关于 里的动态文案 —— */
     [/^今天第 n 次 ×1\.4（第 1 次 (\d+)，第 2 次 (\d+)，第 3 次 (\d+)）$/,
       'n-th unlock ×1.4 today (1st $1, 2nd $2, 3rd $3)'],
+    // 整句规则要排在下面那条前面：`剩余额度 (.+)` 只改前半段，
+    // 「剩余额度 读取失败」会被它改成「Remaining quota 读取失败」—— 半中半英。
+    [/^剩余额度 读取失败$/, 'Could not read the remaining quota'],
     [/^剩余额度 (.+)$/, 'Remaining quota $1'],
     /* —— 睡眠管理 —— */
     [/^锁定中 · (\d+) 分 (\d+) 秒后自动关机$/, 'Locked · shuts down in $1 min $2 s'],

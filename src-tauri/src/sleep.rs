@@ -213,7 +213,7 @@ impl SleepState {
 /// 计算当前睡眠状态。纯函数（除了读一次系统时钟），方便写单测。
 /// 纯判定：现在是否该被睡眠时段锁住（不看倒计时，只看时段 + 解锁 + 开关）。
 ///
-/// 单独拎出来是因为 `guard::exit_blocked` 只有 `&Config` 可用（拿不到进程内的
+/// 单独拎出来是因为 `discipline::exit_blocked` 只有 `&Config` 可用（拿不到进程内的
 /// 倒计时状态），而"能不能退出""能不能改设置"只取决于这一层。
 pub fn locked_by_cfg(cfg: &Config, ts: i64) -> bool {
     if crate::testmode::on() {
@@ -313,7 +313,7 @@ fn fire_shutdown() -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(crate::guard::CREATE_NO_WINDOW);
+        cmd.creation_flags(crate::proc::CREATE_NO_WINDOW);
     }
     cmd.status().map(|s| s.success()).unwrap_or(false)
 }
@@ -325,7 +325,7 @@ fn abort_shutdown() {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(crate::guard::CREATE_NO_WINDOW);
+        cmd.creation_flags(crate::proc::CREATE_NO_WINDOW);
     }
     let _ = cmd.status();
 }
@@ -677,13 +677,13 @@ mod tests {
         let ts = Local::now().timestamp();
         assert!(locked_by_cfg(&c, ts));
         let now = Local::now().naive_local();
-        let why = crate::guard::exit_blocked_at(&c, now);
+        let why = crate::discipline::exit_blocked_at(&c, now);
         assert!(why.is_some(), "睡眠锁定期间必须禁止退出");
 
         // 解锁之后立刻放行
         c.points.sleep_unlock_until = ts + 600;
         assert!(!locked_by_cfg(&c, ts));
-        assert!(crate::guard::exit_blocked_at(&c, now).is_none());
+        assert!(crate::discipline::exit_blocked_at(&c, now).is_none());
     }
 
     /* ── 多段睡眠 ── */

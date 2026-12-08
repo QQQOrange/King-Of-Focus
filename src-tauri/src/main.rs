@@ -24,6 +24,7 @@ mod monitor;
 mod net;
 mod notify;
 mod onboard;
+mod paths;
 mod portable;
 mod proc;
 mod quotes;
@@ -190,7 +191,7 @@ fn main() {
             version::VERSION,
             if testmode::on() { "测试模式" } else { "正式" },
             std::env::consts::ARCH,
-            cmds::is_admin(),
+            crate::proc::is_admin(),
             elevated,
             cfg::data_dir().display()
         ),
@@ -204,7 +205,7 @@ fn main() {
         // 请正在运行的那个实例自己提权重启。
         // 不这么做的话，托盘里那个开机以普通权限起来的实例会一直占着锁，
         // 用户每次双击都只是"重复启动被忽略"，永远拿不到管理员。
-        if !elevated && config.settings.run_as_admin && !cmds::is_admin() {
+        if !elevated && config.settings.run_as_admin && !crate::proc::is_admin() {
             match cmds::ask_peer_to_elevate(&config) {
                 Ok(msg) => println!("[King Of Focus] {msg}"),
                 Err(e) => eprintln!("[King Of Focus] 提权请求失败：{e}"),
@@ -221,7 +222,7 @@ fn main() {
     // 提权副本：清掉"上次提权失败"的标记
     if elevated {
         cmds::clear_elevate_marker();
-    } else if config.settings.run_as_admin && !cmds::is_admin() {
+    } else if config.settings.run_as_admin && !crate::proc::is_admin() {
         // 启动即提权。必须发生在创建窗口之前：
         // 否则会先弹出一个普通权限的窗口再被杀掉 —— 用户看到的"闪退"。
         if !cmds::elevate_marker_fresh() {
@@ -362,7 +363,7 @@ fn main() {
                         }
                     }
                     "quit" => {
-                        match crate::guard::exit_blocked(&sh_menu.config()) {
+                        match crate::discipline::exit_blocked(&sh_menu.config()) {
                             Some(why) => {
                                 // 自律时段内：拦截退出。
                                 // 以前这里是"提示 + 把主界面拉到前面"，用户点了退出却
@@ -456,7 +457,7 @@ fn main() {
                         if sh.config().settings.close_to_tray {
                             api.prevent_close();
                             let _ = w2.hide();
-                        } else if let Some(why) = crate::guard::exit_blocked(&sh.config()) {
+                        } else if let Some(why) = crate::discipline::exit_blocked(&sh.config()) {
                             // 自律时段内：连"关窗口"这条退路也不给。
                             // 窗口保持打开，只弹一张不抢焦点的提示卡说明原因。
                             api.prevent_close();
@@ -516,30 +517,30 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            cmds::get_state,
-            cmds::save_config,
-            cmds::list_windows,
-            cmds::pick_path,
-            cmds::hud_capture,
-        cmds::mask_start,
-            cmds::mask_stop,
-            cmds::mask_set,
-            cmds::mask_hotkey,
-            cmds::mask_follow_schedule,
-            cmds::mask_media_pause,
-            cmds::mask_set_on,
-            cmds::mask_preview,
-            cmds::mask_test,
-            cmds::mask_diag,
-            cmds::open_path,
-            cmds::open_config_dir,
-            cmds::open_extension_dir,
-            cmds::restart_as_admin,
-            cmds::set_autostart,
-            cmds::set_run_as_admin,
-            cmds::set_always_on_top,
-            cmds::test_mode_enter,
-            cmds::test_mode_exit,
+            cmds::app::get_state,
+            cmds::app::save_config,
+            cmds::app::list_windows,
+            cmds::env::pick_path,
+            cmds::hud::hud_capture,
+        cmds::mask::mask_start,
+            cmds::mask::mask_stop,
+            cmds::mask::mask_set,
+            cmds::mask::mask_hotkey,
+            cmds::mask::mask_follow_schedule,
+            cmds::mask::mask_media_pause,
+            cmds::mask::mask_set_on,
+            cmds::mask::mask_preview,
+            cmds::mask::mask_test,
+            cmds::mask::mask_diag,
+            cmds::env::open_path,
+            cmds::env::open_config_dir,
+            cmds::env::open_extension_dir,
+            cmds::env::restart_as_admin,
+            cmds::env::set_autostart,
+            cmds::env::set_run_as_admin,
+            cmds::app::set_always_on_top,
+            cmds::env::test_mode_enter,
+            cmds::env::test_mode_exit,
             // 下面几条命令是"当前界面没有入口"的（审查报告里点过名）。保留是因为
             // 它们各自有明确用途，且都有更强的替代入口 —— 不是忘了接：
             //   · test_mode_status：与 test_mode_enter/exit 成对，供排查用
@@ -547,82 +548,82 @@ fn main() {
             //   · stats_flush：退出流程会自动落盘，需手动催一次时用
             //   · browser_check_path：browser_set_path 会自己校验，留着给外部脚本
             //   · quit_app：设置页已有更强的「立即强制退出」（不受自律拦截）
-            cmds::test_mode_status,
-            cmds::browsers_scan,
-            cmds::browser_open_ext,
-            cmds::browser_open_folder,
-            cmds::browser_ext_info,
-            cmds::browser_set_path,
-            cmds::browser_check_path,
-            cmds::browser_custom_save,
-            cmds::browser_custom_remove,
-            cmds::quit_app,
-            cmds::force_quit,
-            cmds::hide_window,
-            cmds::show_main,
-            cmds::points_unlock,
-            cmds::quote_fetch,
-            cmds::sleep_state,
-            cmds::sleep_unlock,
-            cmds::hud_state,
-            cmds::hud_set_look,
-            cmds::hud_save,
-            cmds::notify_save,
-            cmds::backup_make,
-            cmds::backup_list,
-            cmds::backup_restore,
-            cmds::backup_export,
-        cmds::diag_export,
-        cmds::poster_save,
-        cmds::safe_mode_leave,
-        cmds::config_reset_section,
-        cmds::config_reset_undo,
-        cmds::config_reset_state,
-            cmds::backup_import,
-            cmds::backup_delete,
-            cmds::backup_open_dir,
-            cmds::backup_save,
-            cmds::backup_cloud_list,
-            cmds::backup_cloud_upload,
-            cmds::backup_cloud_restore,
-            cmds::distract_add,
-            cmds::distract_day,
-            cmds::distract_month,
-            cmds::distract_toggle,
-            cmds::distract_delete,
-            cmds::distract_clear_done,
-            cmds::distract_save,
-            cmds::distract_auto_mask,
-            cmds::focus_goal_set,
-            cmds::focus_goal_state,
-            cmds::ledger_today,
-            cmds::ledger_range,
-            cmds::stake_place,
-            cmds::review_week,
-            cmds::review_save,
-            cmds::onboard_finish,
-            cmds::onboard_skip,
-            cmds::onboard_try,
-            cmds::stats_range,
-            cmds::stats_calendar,
-        cmds::stats_heatmap,
-            cmds::stats_flush,
-            cmds::stats_dir_path,
-            cmds::report_list,
-            cmds::report_get,
-            cmds::report_generate,
-            cmds::report_delete,
-            cmds::report_export,
-            cmds::sync_save,
-            cmds::sync_now,
-            cmds::sync_upload,
-            cmds::sync_download,
-            cmds::update_check,
-            cmds::update_quota,
-            cmds::update_save,
-            cmds::update_download,
-            cmds::update_apply,
-            cmds::open_url,
+            cmds::env::test_mode_status,
+            cmds::env::browsers_scan,
+            cmds::env::browser_open_ext,
+            cmds::env::browser_open_folder,
+            cmds::env::browser_ext_info,
+            cmds::env::browser_set_path,
+            cmds::env::browser_check_path,
+            cmds::env::browser_custom_save,
+            cmds::env::browser_custom_remove,
+            cmds::app::quit_app,
+            cmds::app::force_quit,
+            cmds::app::hide_window,
+            cmds::app::show_main,
+            cmds::coach::points_unlock,
+            cmds::coach::quote_fetch,
+            cmds::coach::sleep_state,
+            cmds::coach::sleep_unlock,
+            cmds::hud::hud_state,
+            cmds::hud::hud_set_look,
+            cmds::app::hud_save,
+            cmds::app::notify_save,
+            cmds::backup::backup_make,
+            cmds::backup::backup_list,
+            cmds::backup::backup_restore,
+            cmds::backup::backup_export,
+        cmds::app::diag_export,
+        cmds::stats::poster_save,
+        cmds::env::safe_mode_leave,
+        cmds::backup::config_reset_section,
+        cmds::backup::config_reset_undo,
+        cmds::backup::config_reset_state,
+            cmds::backup::backup_import,
+            cmds::backup::backup_delete,
+            cmds::backup::backup_open_dir,
+            cmds::backup::backup_save,
+            cmds::backup::backup_cloud_list,
+            cmds::backup::backup_cloud_upload,
+            cmds::backup::backup_cloud_restore,
+            cmds::coach::distract_add,
+            cmds::coach::distract_day,
+            cmds::coach::distract_month,
+            cmds::coach::distract_toggle,
+            cmds::coach::distract_delete,
+            cmds::coach::distract_clear_done,
+            cmds::coach::distract_save,
+            cmds::coach::distract_auto_mask,
+            cmds::coach::focus_goal_set,
+            cmds::coach::focus_goal_state,
+            cmds::coach::ledger_today,
+            cmds::coach::ledger_range,
+            cmds::coach::stake_place,
+            cmds::coach::review_week,
+            cmds::coach::review_save,
+            cmds::coach::onboard_finish,
+            cmds::coach::onboard_skip,
+            cmds::coach::onboard_try,
+            cmds::stats::stats_range,
+            cmds::stats::stats_calendar,
+        cmds::stats::stats_heatmap,
+            cmds::stats::stats_flush,
+            cmds::stats::stats_dir_path,
+            cmds::stats::report_list,
+            cmds::stats::report_get,
+            cmds::stats::report_generate,
+            cmds::stats::report_delete,
+            cmds::stats::report_export,
+            cmds::net::sync_save,
+            cmds::net::sync_now,
+            cmds::net::sync_upload,
+            cmds::net::sync_download,
+            cmds::net::update_check,
+            cmds::net::update_quota,
+            cmds::net::update_save,
+            cmds::net::update_download,
+            cmds::net::update_apply,
+            cmds::env::open_url,
         ])
         .build(tauri::generate_context!())
         .expect("King Of Focus 启动失败")

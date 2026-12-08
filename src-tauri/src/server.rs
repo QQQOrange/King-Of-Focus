@@ -128,9 +128,9 @@ fn handle(app: &tauri::AppHandle, shared: &Arc<Shared>, mut req: Request) {
         // 用户以为开了管理员却永远是普通权限"的死角。
         "/api/elevate" => {
             let cfg = shared.config();
-            if crate::cmds::is_admin() {
+            if crate::proc::is_admin() {
                 reply(req, 200, json!({"ok": true, "already": true}).to_string());
-            } else if let Some(why) = crate::guard::exit_blocked(&cfg) {
+            } else if let Some(why) = crate::discipline::exit_blocked(&cfg) {
                 reply(req, 200, json!({"ok": false, "why": why}).to_string());
             } else {
                 let mut c = cfg.clone();
@@ -553,7 +553,7 @@ fn state_json(shared: &Shared) -> String {
         // 插件按这个值切中英文（跟随软件设置页里的选择）
         "lang": cfg.settings.lang,
         // 正在运行的这个实例是不是管理员（新实例据此决定要不要请它提权）
-        "admin": crate::cmds::is_admin(),
+        "admin": crate::proc::is_admin(),
         "serverTime": chrono::Local::now().timestamp(),
     })
     .to_string()

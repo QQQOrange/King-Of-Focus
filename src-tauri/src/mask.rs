@@ -1847,7 +1847,7 @@ pub fn start(ctl: std::sync::Arc<MaskCtl>) {
     unsafe {
         timeBeginPeriod(1);
     }
-    IS_ADMIN.store(crate::cmds::is_admin(), Ordering::Relaxed);
+    IS_ADMIN.store(crate::proc::is_admin(), Ordering::Relaxed);
     thread::spawn(move || unsafe {
         // 混合 DPI 下必须拿物理像素，否则洞和遮罩对不齐
         SetThreadDpiAwarenessContext(-4);

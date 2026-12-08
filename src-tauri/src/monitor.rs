@@ -158,7 +158,7 @@ pub fn start(app: AppHandle, shared: Arc<Shared>) {
             let today = now.format("%Y-%m-%d").to_string();
 
             // ---- 固化（硬锁）状态 ----
-            let lock = guard::lock_info(&cfg);
+            let lock = crate::discipline::lock_info(&cfg);
             if lock.locked {
                 // 强制退出进行中：不再喂心跳，也不再拉守护。
                 // 否则"杀掉守护 → 监控下一轮又 ensure_guard 拉起来 →

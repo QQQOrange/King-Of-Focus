@@ -19,8 +19,9 @@
 //! 界面因此能说清"这条是 09:00–12:00 那一段里记的"，时段结束时也能精确汇总。
 
 use crate::model::Config;
+use crate::sched::segment_bounds;
 use crate::shared::Shared;
-use chrono::{Datelike, Duration, Local, NaiveDate, NaiveDateTime, Timelike};
+use chrono::{Duration, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -89,112 +90,6 @@ fn save(st: &Store) -> Result<(), String> {
 
 // ---------------------------------------------------------------- 时段归属
 
-/// 某个时刻所在的「自律时段」：(起点, 终点, 标签)。
-///
-/// 什么叫一段：相邻且都选中的小时算一段（`to == 60` 表示这一小时整段被选中）。
-/// 09:00–12:00 排三格 = 一段 3 小时；11:00 那格没选 = 断成两段。
-///
-/// 为什么不用「小时」当归属：用户心里的一"段"是那三个小时连着坐下来的时间，
-/// 时段结束提醒也该按这一段汇总，而不是每到一个整点就催一次。
-pub fn segment_bounds(cfg: &Config, now: NaiveDateTime) -> Option<(i64, i64, String)> {
-    if !cfg.settings.focus_clock.enabled {
-        return None;
-    }
-    let wd = now.weekday().num_days_from_monday();
-    let hour = now.hour();
-    let minute = now.minute();
-    let wins = crate::clock::plan_wins(cfg, wd, hour)?;
-    let (_, _, from, to) = *wins
-        .iter()
-        .find(|(_, _, f, t)| minute >= *f && minute < *t)?;
-    let base = now.date().and_hms_opt(hour, 0, 0)?;
-    let mut start = base + Duration::minutes(from as i64);
-    let mut end = base + Duration::minutes(to as i64);
-
-    // 往前接：上一小时整段被选中（to == 60）**且属于同一段**才连得上。
-    //
-    // 只看边界的话，09:00–10:00 和 10:00–11:00 这两个独立时段会被并成一段：
-    // 第二段沿用第一段的段目标、打断计数接着累加、第一段的押注到点也不结算。
-    let cur_seg = crate::clock::plan_seg(cfg, wd, hour);
-    let mut cursor = base;
-    let mut steps = 0;
-    for _ in 0..24 {
-        if start != cursor {
-            break; // 当前段不是从整点开始的（09:15 那种），不再往前并
-        }
-        let prev = cursor - Duration::hours(1);
-        let hm = prev.hour();
-        let pwd = prev.weekday().num_days_from_monday();
-        let Some(prev_wins) = crate::clock::plan_wins(cfg, pwd, hm) else {
-            break;
-        };
-        let Some((_, _, f, t)) = prev_wins.last() else { break };
-        if *t != 60 {
-            break; // 上一小时的窗口没顶到整点，说明中间有空隙
-        }
-        if !crate::clock::same_seg(cur_seg.as_deref(), crate::clock::plan_seg(cfg, pwd, hm).as_deref())
-        {
-            break; // 边界贴合但是两段不同的时段
-        }
-        start = prev + Duration::minutes(*f as i64);
-        cursor = prev;
-        steps += 1;
-    }
-    // 走了满 24 小时还连着 → 这是"7×24"这类没有自然边界的配置。
-    // 以前就停在这里，于是起点随着时钟**每小时向后滑一小时**：同一个物理时段
-    // 每小时换一个 id，段目标取不到、打断计数归零、押注还在专注时就被结算。
-    // 改成用"今天 00:00"当起点：稳定，不随时钟滑动。
-    if steps == 24 {
-        if let Some(mid) = now.date().and_hms_opt(0, 0, 0) {
-            if mid > start {
-                start = mid;
-            }
-        }
-    }
-
-    // 往后接：这一小时顶到整点、下一小时从 0 分开始，且同属一段
-    let mut cursor = end;
-    let mut fsteps = 0;
-    for _ in 0..24 {
-        if cursor != cursor.date().and_hms_opt(cursor.hour(), 0, 0).unwrap_or(cursor) {
-            break;
-        }
-        let hm = cursor.hour();
-        let nwd = cursor.weekday().num_days_from_monday();
-        let Some(next_wins) = crate::clock::plan_wins(cfg, nwd, hm) else {
-            break;
-        };
-        let Some((_, _, f, t)) = next_wins.first() else { break };
-        if *f != 0 {
-            break;
-        }
-        if !crate::clock::same_seg(cur_seg.as_deref(), crate::clock::plan_seg(cfg, nwd, hm).as_deref())
-        {
-            break;
-        }
-        let nxt_end = cursor + Duration::minutes(*t as i64);
-        if nxt_end <= end {
-            break;
-        }
-        end = nxt_end;
-        cursor = nxt_end;
-        fsteps += 1;
-    }
-    if fsteps == 24 {
-        // 同上：没有自然边界时用"明天 00:00"收尾
-        if let Some(next_mid) = (now.date() + Duration::days(1)).and_hms_opt(0, 0, 0) {
-            if next_mid < end {
-                end = next_mid;
-            }
-        }
-    }
-
-    let label = format!("{}–{}", start.format("%H:%M"), end.format("%H:%M"));
-    // chrono 弃用了 `NaiveDateTime::timestamp()`（它把 naive 值当 UTC，语义容易误读）。
-    // `and_utc()` 把这件事写明：我们确实要"把这个 naive 时间当成 UTC 取绝对时刻"，
-    // 与原来的行为逐位一致。
-    Some((start.and_utc().timestamp(), end.and_utc().timestamp(), label))
-}
 
 // ---------------------------------------------------------------- 增删改查
 

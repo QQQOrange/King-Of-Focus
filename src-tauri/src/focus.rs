@@ -12,7 +12,6 @@
 //!
 //! 数据都留在本机（`intents.json` + 内存计数）：这是"这一节课的笔记"，不是配置。
 
-use crate::distract;
 use crate::model::Config;
 use crate::shared::Shared;
 use chrono::{Datelike, Duration, Local, NaiveDateTime, Timelike};
@@ -74,7 +73,7 @@ fn save(st: &Store) -> Result<(), String> {
 
 /// 当前所在的时段（起点、终点、标签）
 fn seg_now(cfg: &Config) -> Option<(i64, i64, String)> {
-    distract::segment_bounds(cfg, Local::now().naive_local())
+    crate::sched::segment_bounds(cfg, Local::now().naive_local())
 }
 
 /// 写/改当前这段的目标。返回空串表示清空。
@@ -266,7 +265,7 @@ pub fn seg_end_of(cfg: &Config, seg: i64) -> i64 {
     let Some(dt) = chrono::TimeZone::timestamp_opt(&Local, seg, 0).single() else {
         return seg;
     };
-    distract::segment_bounds(cfg, dt.naive_local())
+    crate::sched::segment_bounds(cfg, dt.naive_local())
         .map(|(_, e, _)| e)
         .unwrap_or(seg)
 }
@@ -443,7 +442,7 @@ pub fn tick_settle(shared: &Shared) {
         }
         // 这笔账对应的段是否已经结束：当前不在这个段里，且时间已过起点 1 分钟以上。
         // （段内不会结算；跨段/跨天之后自然命中）
-        let in_this_seg = distract::segment_bounds(&cfg, Local::now().naive_local())
+        let in_this_seg = crate::sched::segment_bounds(&cfg, Local::now().naive_local())
             .map(|(s, _, _)| s == x.seg)
             .unwrap_or(false);
         if in_this_seg || now - x.seg < 60 {
@@ -618,7 +617,7 @@ fn compute_brief(shared: &Shared) -> serde_json::Value {
     let cfg = shared.config();
     let now = Local::now();
     let naive = now.naive_local();
-    let seg = distract::segment_bounds(&cfg, naive);
+    let seg = crate::sched::segment_bounds(&cfg, naive);
     let seg_left = seg.as_ref().map(|(_, e, _)| (*e - now.timestamp()).max(0)).unwrap_or(0);
     let next = next_segment(&cfg, naive);
     let plan_min = today_plan_minutes(&cfg, naive);
@@ -830,13 +829,13 @@ mod tests {
 
     #[test]
     fn segment_labels_are_stable_through_distract() {
-        // 归属算法只有一份（distract::segment_bounds），这里确认它确实能被复用
+        // 归属算法只有一份（sched::segment_bounds），这里确认它确实能被复用
         let c = cfg_with(9, 60);
         let at = NaiveDate::from_ymd_opt(2026, 11, 2)
             .unwrap()
             .and_hms_opt(9, 10, 0)
             .unwrap();
-        let (_, _, label) = distract::segment_bounds(&c, at).expect("9:10 在时段里");
+        let (_, _, label) = crate::sched::segment_bounds(&c, at).expect("9:10 在时段里");
         assert_eq!(label, "09:00–10:00");
     }
     #[test]

@@ -1,6 +1,5 @@
 use crate::mask::MaskCtl;
-use crate::model::{Config, Event};
-use crate::stats::DayFile;
+use crate::model::{Config, DayFile, Event};
 use std::collections::VecDeque;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
