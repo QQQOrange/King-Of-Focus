@@ -131,6 +131,12 @@ fun ScheduleScreen(cfg: Config) {
     }
 
     val vScroll = rememberScrollState()
+    // 「绑定规则」和「刻度」默认收起。
+    //
+    // 这两块加起来在 360dp 上占 486px，而它们一年改不了两次 —— 代价是网格被推到
+    // 首屏之外，进来先看到四百多像素的设置项，得先滚一段才看见今天排了什么。
+    // 收起后网格直接上移近五百像素，一屏能看九个小时。
+    var setupOpen by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<SchedulePlan?>(null) }
     var renameText by remember { mutableStateOf("") }
     // 点表头打开的那一天；clearAsk = 正在二次确认"清空哪一天"
@@ -484,6 +490,39 @@ fun ScheduleScreen(cfg: Config) {
             ) { Text(Loc.t("删除这套"), fontSize = 12.sp, color = cs.error) }
         }
 
+        // —— 折叠区：绑定规则 + 刻度 ——
+        Row(
+            Modifier.fillMaxWidth().clickable { setupOpen = !setupOpen },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    Loc.t("规则与刻度"),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = cs.onSurface,
+                )
+                Text(
+                    // 收起时把当前值直接写在标题下面：不用展开也知道现在是什么设置
+                    if (active.bound.isEmpty())
+                        Loc.p("All rule groups · ${step} min", "全部规则分组 · ${step} 分钟")
+                    else
+                        Loc.p("${active.bound.size} groups · ${step} min", "${active.bound.size} 组 · ${step} 分钟"),
+                    fontSize = 11.sp,
+                    color = cs.onSurfaceVariant,
+                )
+            }
+            Text(
+                if (setupOpen) Loc.t("收起") else Loc.t("调整"),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = cs.primary,
+                modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp),
+            )
+        }
+
+        if (setupOpen) {
+
         // —— 这套时段管哪些自律规则（桌面端 ClockProfile.bound） ——
         //
         // 为什么必须有：自律规则可以有"工作 / 娱乐 / 深夜"好几组，时段又能存好几套。
@@ -566,6 +605,8 @@ fun ScheduleScreen(cfg: Config) {
                 }
             }
         }
+
+        } // if (setupOpen)：折叠区到此为止，下面是网格
 
         // —— 网格 ——
         Panel {

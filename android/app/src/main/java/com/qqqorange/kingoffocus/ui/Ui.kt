@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -21,10 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -38,14 +44,52 @@ import androidx.compose.ui.unit.sp
 
 val CardShape = RoundedCornerShape(18.dp)
 
-/** 页面大标题 + 一句说明 */
+/**
+ * 页面大标题 + 一句说明。
+ *
+ * 说明文字默认只占两行，超出才给「展开」。
+ *
+ * 为什么：这些说明原本是给桌面写的，一条能写到七八十字。在 360dp 的手机上
+ * 「自律时段」那条要占四行（实测 216px），首屏五分之一就没了 —— 而它是
+ * **看一次就懂** 的操作提示，不该每次都占着地方。两行足以表达大意，
+ * 想读全的点一下展开，不想读的一个字都不用看。
+ *
+ * 只有真的超过两行才出现「展开」按钮，短说明看起来和以前一样。
+ */
 @Composable
 fun PageHeader(title: String, sub: String? = null) {
+    var expanded by remember { mutableStateOf(false) }
+    var canExpand by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         if (!sub.isNullOrBlank()) {
             Spacer(Modifier.height(4.dp))
-            Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                sub,
+                fontSize = 12.sp,
+                lineHeight = 17.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (expanded) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { r ->
+                    // 只在没收起时判断：展开后行数自然变多，别让它反过来把按钮撤掉
+                    if (!expanded && (r.hasVisualOverflow || r.lineCount > 2)) canExpand = true
+                },
+            )
+            if (canExpand) {
+                Text(
+                    if (expanded) Loc.t("收起") else Loc.t("展开"),
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.primary,
+                    // clickable 放在 padding 外面：反过来的话，可点区域的 bounds
+                    // 会从父级 padding 里"漏"出去（实测起点跑到 x=6，和标题差 36px）。
+                    // 这样写既让触控区带上上下留白，又保持和标题左对齐。
+                    modifier = Modifier
+                        .clickable { expanded = !expanded }
+                        .padding(top = 3.dp, bottom = 6.dp),
+                )
+            }
         }
     }
 }
@@ -132,7 +176,9 @@ fun Stepper(
         Text(
             "$value$unit",
             fontSize = 13.sp,
-            modifier = Modifier.width(64.dp),
+            // 原来是死宽 64dp：「1440 分钟」这种四位数 + 两个字正好顶满，
+            // 系统字号放大一点就被截。给个下限让它自己长，文字永远完整。
+            modifier = Modifier.widthIn(min = 64.dp).padding(horizontal = 4.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         StepBtn("+", enabled) { onChange((value + step).coerceIn(min, max)) }
@@ -142,8 +188,11 @@ fun Stepper(
 @Composable
 private fun StepBtn(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
+        // 直径从 30dp 提到 40dp：30dp 在手机上按得中但按不准，
+        // 尤其这两颗是「调时长」这种要连点的按钮，误触一次就多一分钟。
+        // 40dp 视觉上仍是一个小圆点，触控面积却大了近一倍。
         Modifier
-            .size(30.dp)
+            .size(40.dp)
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
                 CircleShape,
@@ -151,7 +200,7 @@ private fun StepBtn(label: String, enabled: Boolean = true, onClick: () -> Unit)
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

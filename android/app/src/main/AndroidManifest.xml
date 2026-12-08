@@ -67,10 +67,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Kof">
 
+        <!--
+            锁竖屏。横屏下这套界面没有一处是对的：卡片会被拉到 800dp 宽、
+            底部导航五个格子摊开在 2400px 上、内容区只剩 250dp 高，
+            而旋屏还会让 Activity 重建、当前 tab 掉回总览。
+            自律工具没有横屏的使用场景（不是播放器），索性钉死竖屏。
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.Kof">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -88,6 +95,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTop"
+            android:screenOrientation="portrait"
             android:theme="@style/Theme.Kof.Block"
             android:turnScreenOn="true" />
 

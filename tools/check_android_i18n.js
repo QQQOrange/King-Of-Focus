@@ -30,10 +30,14 @@ const srcDir = path.join(root, 'android', 'app', 'src', 'main', 'java');
 
 // 只减不增：清掉一批就把这个数字调小。
 //
-// 783 是 2026-12-08 实测出来的真实数字（不是目标值）。Android 端从来没有
-// i18n 闸门，`Loc.p` 是后来才加的语言层，大量 core/ 里的提示语还是中文硬编码。
-// 一次翻完 783 句不现实，但**不能再涨**是必须的 —— 这道闸管的就是这件事。
-const BASELINE = 783;
+// 这个数字曾经是 783，看着像"要翻 783 句"的天文数字 —— 其实其中 735 处
+// 是 `Loc.kt` 词典自己的键（`"中文" to "English"`），中文本来就该在左边。
+// 闸门把它们也算成硬编码，于是基线虚高、永远清不完，还让"补一条翻译"
+// 变成"报一次红"。2026-12-08 排掉词典条目后，真实数字是 **48**。
+//
+// 剩下这 48 条都是 core/ 与 data/ 里直接抛给用户的提示语（Shizuku 申请失败、
+// 已是新版、这一列不能改……）。它们是可以清零的，清一批调小一次。
+const BASELINE = 48;
 
 const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
 const ONLY_PUNCT = /^[\s\u3000-\u303f\uff00-\uffef·｜—…]+$/;
@@ -124,10 +128,28 @@ function scan(text) {
 }
 
 const files = walk(srcDir, []);
+
+/**
+ * 词典条目里的中文是**键**，不是显示文本。
+ *
+ * `Loc.kt` 的 `EN` 表全是 `"中文" to "English"` —— 左边的中文本来就该是中文，
+ * 它永远不会出现在界面上。不排掉的话，结果会很荒诞：**每补一条翻译，闸门反而报红**，
+ * 而这正是最该鼓励的动作。2026-12-08 加四条词条时撞上了这个（783 → 787）。
+ *
+ * 替换成等长空格而不是删除，行号才不会整体前移、报错指错行。
+ */
+function stripDictEntries(txt) {
+  return txt.replace(/"[^"\n]*"\s+to\s+"(?:[^"\\]|\\.)*"/g, (m) =>
+    m.replace(/[^\n]/g, ' ')
+  );
+}
+
 const hits = [];
 for (const f of files) {
   const rel = path.relative(root, f).replace(/\\/g, '/');
-  for (const h of scan(fs.readFileSync(f, 'utf8'))) hits.push({ file: rel, ...h });
+  let src = fs.readFileSync(f, 'utf8');
+  if (path.basename(f) === 'Loc.kt') src = stripDictEntries(src);
+  for (const h of scan(src)) hits.push({ file: rel, ...h });
 }
 
 const total = hits.length;

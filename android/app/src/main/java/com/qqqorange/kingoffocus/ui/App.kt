@@ -144,7 +144,9 @@ fun AppRoot() {
                                 contentDescription = t.label,
                             )
                         },
-                        label = { Text(t.label, fontSize = 10.sp) },
+                        // 10sp 在 320dp 宽的手机上只剩 8 个像素高的字，配合图标看很吃力。
+                        // 11sp 是 Material 底部导航的下限，五个两字标签仍放得下。
+                        label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
                     )
                 }
             }
