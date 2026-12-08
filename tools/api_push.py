@@ -79,7 +79,10 @@ if remote_head != parent_local:
     print('  远端与本地 HEAD~1 树相同、SHA 不同（上次走的是 API），按内容继续')
 
 base_tree = api('GET', '/repos/%s/git/commits/%s' % (REPO, remote_head))['tree']['sha']
-changed = [p for p in git('diff', '--name-only', parent_local, head).splitlines() if p]
+# --no-renames 是必须的：重命名默认被折叠成一个目标路径，
+# 源路径不会出现在列表里 → 下面那一支'删除'就永远不触发，
+# 新树里还留着旧文件，最后卡在'树不一致：多 [...]'。
+changed = [p for p in git('diff', '--name-only', '--no-renames', parent_local, head).splitlines() if p]
 print('变更文件 %d 个' % len(changed))
 
 entries = []
