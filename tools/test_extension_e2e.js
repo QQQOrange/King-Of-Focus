@@ -83,32 +83,56 @@ const site = http.createServer((req, res) => {
 async function main() {
   await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
   await new Promise((r) => site.listen(SITE, '127.0.0.1', r));
-  const prof = path.join(os.tmpdir(), 'kof_ext_' + Date.now());
-  const proc = spawn(EDGE, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-    '--disable-features=Translate',
-    `--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`,
-    '--remote-debugging-port=' + CDP, '--user-data-dir=' + prof, 'about:blank',
-  ], { stdio: 'ignore' });
 
-  // 等浏览器起来
-  let ver = null;
-  for (let i = 0; i < 60; i++) {
-    await sleep(300);
-    try {
-      const r = await fetch(`http://127.0.0.1:${CDP}/json/version`);
-      ver = await r.json();
-      if (ver && ver.webSocketDebuggerUrl) break;
-    } catch (e) { /* 还没起来 */ }
-  }
+  // 带 flag 参数起一次浏览器，等 CDP 端口就绪
+  const startBrowser = async (extra) => {
+    const prof = path.join(os.tmpdir(), 'kof_ext_' + Date.now());
+    const p = spawn(EDGE, [
+      '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+      '--disable-features=Translate',
+      '--remote-debugging-port=' + CDP, '--user-data-dir=' + prof, 'about:blank',
+      ...extra,
+    ], { stdio: 'ignore' });
+    let v = null;
+    for (let i = 0; i < 60; i++) {
+      await sleep(300);
+      try {
+        const r = await fetch(`http://127.0.0.1:${CDP}/json/version`);
+        v = await r.json();
+        if (v && v.webSocketDebuggerUrl) break;
+      } catch (e) { /* 还没起来 */ }
+    }
+    return { proc: p, ver: v };
+  };
+
+  // Chrome/Edge 137+ 起带品牌的浏览器移除了 --load-extension：加载扩展只能走
+  // CDP 的 Extensions.loadUnpacked（需要 --enable-unsafe-extension-debugging）。
+  // 注意两个开关**不能同时用**：命令行已加载同名扩展时再 loadUnpacked，
+  // 扩展的 chrome.tabs / chrome.storage 会报 "No SW"，所以先试 CDP 这条，
+  // 旧版浏览器不支持该 CDP 域时再退回命令行开关重起一次。
+  let { proc, ver } = await startBrowser(['--enable-unsafe-extension-debugging']);
   if (!ver) { console.error('浏览器没起来'); return finish(2); }
-
-  const browser = await connect(ver.webSocketDebuggerUrl);
-  // 等 service worker 出现（MV3 起得比页面慢）
+  let browser = await connect(ver.webSocketDebuggerUrl);
+  let extId = null;
+  try {
+    const lr = await browser.send('Extensions.loadUnpacked', { path: EXT });
+    extId = lr && lr.result && lr.result.id;
+  } catch (e) { /* 该浏览器没有 Extensions 域 */ }
+  if (!extId) {
+    browser.close();
+    try { proc.kill(); } catch (e) { /* ignore */ }
+    await sleep(600);
+    ({ proc, ver } = await startBrowser([`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]));
+    if (!ver) { console.error('浏览器没起来'); return finish(2); }
+    browser = await connect(ver.webSocketDebuggerUrl);
+  }
+  // 等 service worker 出现（MV3 起得比页面慢）。有 extId 就按扩展 id 精确匹配：
+  // /json/list 里还挂着浏览器自带扩展（如 "Gemini in Chrome" 的 background.js）。
   let sw = null;
   for (let i = 0; i < 40; i++) {
     const list = await fetch(`http://127.0.0.1:${CDP}/json/list`).then((r) => r.json());
-    sw = list.find((t) => t.type === 'service_worker' && t.url.includes('background.js'));
+    const want = extId ? `chrome-extension://${extId}/background.js` : null;
+    sw = list.find((t) => t.type === 'service_worker' && (want ? t.url === want : t.url.includes('background.js')));
     if (sw) break;
     await sleep(300);
   }

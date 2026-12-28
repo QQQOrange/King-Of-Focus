@@ -107,13 +107,14 @@ pub fn report(shared: &Shared) -> String {
     } else {
         s.push_str("运行时状态    读不到（锁被占用）\n");
     }
+    let mask_user = shared.mask.on.load(std::sync::atomic::Ordering::Relaxed);
+    let mask_auto = c.settings.mask.follow_schedule
+        && shared.mask.schedule_on.load(std::sync::atomic::Ordering::Relaxed);
     s.push_str(&format!(
-        "专注遮罩      {}\n",
-        if shared.mask.on.load(std::sync::atomic::Ordering::Relaxed) {
-            "开着"
-        } else {
-            "关着"
-        }
+        "专注遮罩      {}（手动{} / 跟随自律{}）\n",
+        if mask_user || mask_auto { "生效中" } else { "未生效" },
+        if mask_user { "开" } else { "关" },
+        if mask_auto { "接管中" } else { "未接管" },
     ));
     s.push_str(&format!(
         "遮罩热键      {}（注册{}）\n",

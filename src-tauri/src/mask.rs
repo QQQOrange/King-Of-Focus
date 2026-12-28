@@ -1842,13 +1842,13 @@ unsafe fn reassert_below(hwnd: Hwnd, anchor: Hwnd, except: &[Hwnd]) {
 }
 
 pub fn start(ctl: std::sync::Arc<MaskCtl>) {
-    // 先提定时器精度：事件驱动之后不再靠高频轮询，但少数场景（刚被抢位后的
-    // 短促纠正窗口）仍需 8ms 级别的等待精度。
-    unsafe {
-        timeBeginPeriod(1);
-    }
+    // 定时器精度不再全程抬高（timeBeginPeriod(1) 是全局系统设置，长期开着会让
+    // 整机定时器都跑到 1ms 档、白白增加唤醒与耗电）：只在「抢位纠正窗口」内
+    // 需要 8ms 级等待精度时按需提起，窗口结束立刻还回去。
     IS_ADMIN.store(crate::proc::is_admin(), Ordering::Relaxed);
     thread::spawn(move || unsafe {
+        // 是否正持有 1ms 精度；进出「余波期」时配对开/关
+        let mut hi_res = false;
         // 混合 DPI 下必须拿物理像素，否则洞和遮罩对不齐
         SetThreadDpiAwarenessContext(-4);
 
@@ -1957,7 +1957,9 @@ pub fn start(ctl: std::sync::Arc<MaskCtl>) {
                 release_raised(&mut raised, &[]);
                 restore_demoted();
                 UnregisterHotKey(std::ptr::null_mut(), 0xA1);
-                timeEndPeriod(1);
+                if hi_res {
+                    timeEndPeriod(1);
+                }
                 mlog("遮罩线程收到停止指令，已收尾退出");
                 STOPPED.store(true, Ordering::Relaxed);
                 return;
@@ -1975,6 +1977,15 @@ pub fn start(ctl: std::sync::Arc<MaskCtl>) {
                     now_ms().saturating_sub(DISTURBED_AT.load(Ordering::Relaxed)) < 400;
                 let want_on =
                     ctl.on.load(Ordering::Relaxed) || ctl.auto_follow.load(Ordering::Relaxed);
+                // 只有真的要进 8ms 等待时才提精度；余波期一过立刻还回去
+                let need_hi = disturbed && want_on;
+                if need_hi && !hi_res {
+                    timeBeginPeriod(1);
+                    hi_res = true;
+                } else if !need_hi && hi_res {
+                    timeEndPeriod(1);
+                    hi_res = false;
+                }
                 let t = if !want_on {
                     1000
                 } else if disturbed {
@@ -2017,6 +2028,9 @@ pub fn start(ctl: std::sync::Arc<MaskCtl>) {
                         o.destroy();
                     }
                     UnregisterHotKey(std::ptr::null_mut(), 0xA1);
+                    if hi_res {
+                        timeEndPeriod(1);
+                    }
                     return;
                 }
                 // 热键：自律接管期间不真的关掉遮罩，只提示一句，避免"按了没反应"

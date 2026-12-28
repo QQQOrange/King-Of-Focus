@@ -73,6 +73,7 @@ def gates(android: bool) -> list[tuple[str, list[str], str, str]]:
         ("更新清单", node_tool("test_update.js"), ROOT, "版本比较与清单解析"),
         ("跨设备格式", node_tool("check_portable.js"), ROOT, "备份格式两端一致"),
         ("WebDAV 地址", node_tool("check_dav_url.js"), ROOT, "URL 归一化"),
+        ("扩展 E2E", node_tool("test_extension_e2e.js"), ROOT, "无头 Edge 真加载扩展，开标签页验证拦截/收尾"),
     ]
     if android:
         # 优先仓库自带的 wrapper；其次才是机器上装的 gradle
@@ -96,6 +97,7 @@ def main() -> int:
         return 0
 
     rows = []
+    fail_logs = []
     failed = 0
     t0 = time.time()
     for name, cmd, cwd, note in gates(android):
@@ -112,8 +114,13 @@ def main() -> int:
         env.setdefault("PYTHONIOENCODING", "utf-8")
         if name == "Android 单测":
             env.setdefault("JAVA_HOME", r"C:\dev\jdk17")
-            env.setdefault("ANDROID_HOME", r"C:\dev\android-sdk")
-            env.setdefault("ANDROID_SDK_ROOT", env["ANDROID_HOME"])
+            # 机器上 ANDROID_HOME 与 ANDROID_SDK_ROOT 可能指向不同目录（一边是系统
+            # 环境变量、一边是本次 shell 覆盖的）：Gradle 会直接拒绝构建，报
+            # "Several environment variables ... different paths to the SDK"。
+            # 两个变量统一成同一个值，别让门禁受外部环境摆布。
+            home = env.get("ANDROID_HOME") or env.get("ANDROID_SDK_ROOT") or r"C:\dev\android-sdk"
+            env["ANDROID_HOME"] = home
+            env["ANDROID_SDK_ROOT"] = home
         p = subprocess.run(
             cmd,
             cwd=cwd,
@@ -127,9 +134,12 @@ def main() -> int:
         )
         dur = time.time() - start
         ok = p.returncode == 0
+        out = (p.stdout or "") + "\n" + (p.stderr or "")
         if not ok:
             failed += 1
-        out = (p.stdout or "") + "\n" + (p.stderr or "")
+            # 失败的输出留到汇总后打印：以前只留最后一行，像 "BUILD FAILED in 11s"
+            # 这种根本看不出是哪条测试挂了，还得手工重跑一遍。
+            fail_logs.append((name, out))
         tail = ""
         for line in reversed(out.splitlines()):
             s = line.strip()
@@ -145,6 +155,11 @@ def main() -> int:
         print(f"  {mark} {name:<{width}}  {status:<4}  {detail}")
     print(f"\n  用时 {time.time() - t0:.1f}s")
     if failed:
+        for name, out in fail_logs:
+            lines = [l for l in out.splitlines() if l.strip()]
+            print(f"\n── {name} 输出（最后 25 行）──")
+            for l in lines[-25:]:
+                print("  " + l)
         print(f"\n✗ {failed} 项未通过")
         return 1
     print("\n✅ 全部门禁通过")

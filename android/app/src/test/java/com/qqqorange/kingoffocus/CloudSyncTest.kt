@@ -124,4 +124,36 @@ class CloudSyncTest {
         assertTrue("自动备份要能被标出来，否则列表里看起来像一份普通备份", e.auto)
         assertTrue(e.fromAndroid)
     }
+
+    @Test
+    fun `固定名自动备份靠 Last-Modified 判新鲜度`() {
+        // 自动备份名固定（kof-auto-android.kofbak），解析不出文件名时间 → at 恒为 0。
+        // 以前拿 at 和本地 updatedAt 比，条件永远不成立，每次回应用都重传一遍。
+        val modified = "Sat, 31 Oct 2026 13:00:00 GMT"
+        val e = CloudSync.Entry(CloudSync.AUTO_NAME, "", 512, modified, 0)
+        assertEquals("名字里没有时间戳", 0L, e.at)
+        val t = CloudSync.modifiedOf(modified)
+        assertEquals(
+            "必须解析成这个时刻的秒级时间戳（GMT）",
+            java.time.Instant.parse("2026-10-31T13:00:00Z").epochSecond,
+            t,
+        )
+        assertEquals("at 为 0 时用 Last-Modified 兜底", t, CloudSync.freshAt(e))
+    }
+
+    @Test
+    fun `freshAt 优先文件名时间，解析不出返回 0`() {
+        val named = CloudSync.Entry(
+            "kof-20261031-220000-android.kofbak", "", 10,
+            "Sat, 31 Oct 2026 13:00:00 GMT",
+            CloudSync.stampOf("kof-20261031-220000-android.kofbak"),
+        )
+        assertEquals("文件名里有时间就优先用它", named.at, CloudSync.freshAt(named))
+
+        val garbage = CloudSync.Entry(CloudSync.AUTO_NAME, "", 10, "not a date", 0)
+        assertEquals("解析不出时间要返回 0，不能拿当前时间凑数", 0L, CloudSync.freshAt(garbage))
+        // 三种 HTTP-date 写法里另外两种也要能认
+        assertTrue(CloudSync.modifiedOf("Saturday, 31-Oct-26 13:00:00 GMT") > 0L)
+        assertTrue(CloudSync.modifiedOf("Sat Oct 31 13:00:00 2026") > 0L)
+    }
 }

@@ -2,7 +2,7 @@
 
 > 一个 Windows 上的专注 / 自律守护工具：按周计划拦住分心的软件和网页，用一个可调透明度的黑幕把屏幕盖上，并把你每天的时间花在哪记得清清楚楚。
 
-- **版本**：0.1.129（桌面）· 0.7.12（Android）· 1.2.4（浏览器插件）
+- **版本**：0.1.130（桌面）· 0.7.13（Android）· 1.2.5（浏览器插件）
 - **开发者**：QQQOrange
 - **项目地址**：<https://github.com/QQQOrange/King-Of-Focus>
 - **本版本更新时间**：2026-12-28
@@ -1028,9 +1028,10 @@ D:\software\myself\
    顺手改 `src-tauri/src/version.rs` 的 `BUILD_DATE` 和**本文件头部那行「版本」**；
    Android 改 `android/app/build.gradle.kts` 的 `versionCode + 1` 与 `versionName`
    （`release_meta.py check` 会核对 README 的版本号，忘了改会直接报错）
-2. 跑测试：**`python tools/check_all.py`**（一条命令跑完桌面端 8 道门禁：
+2. 跑测试：**`python tools/check_all.py`**（一条命令跑完桌面端 9 道门禁：
    Rust 单测、界面 harness、i18n 覆盖、前后端接线、规则匹配、更新清单、
-   跨设备格式、WebDAV 地址；加 `--android` 连 Android 单测一起跑）。
+   跨设备格式、WebDAV 地址、扩展 E2E（无头 Edge 真加载扩展）；加 `--android`
+   连 Android 单测一起跑）。
    也可以按需单跑：`cargo test`、`node tools/run_itest.js`、`node tools/check_i18n.js`
 3. `cargo build --release`，再 `gradle assembleDebug`，然后
    `python tools/release_meta.py build --notes docs/release-notes-x.y.z.md`
