@@ -28,16 +28,17 @@ const path = require('path');
 const root = path.resolve(__dirname, '..');
 const srcDir = path.join(root, 'android', 'app', 'src', 'main', 'java');
 
-// 只减不增：清掉一批就把这个数字调小。
+// 只减不增：已经清零，所以基线是 0。
 //
 // 这个数字曾经是 783，看着像"要翻 783 句"的天文数字 —— 其实其中 735 处
 // 是 `Loc.kt` 词典自己的键（`"中文" to "English"`），中文本来就该在左边。
 // 闸门把它们也算成硬编码，于是基线虚高、永远清不完，还让"补一条翻译"
-// 变成"报一次红"。2026-12-08 排掉词典条目后，真实数字是 **48**。
-//
-// 剩下这 48 条都是 core/ 与 data/ 里直接抛给用户的提示语（Shizuku 申请失败、
-// 已是新版、这一列不能改……）。它们是可以清零的，清一批调小一次。
-const BASELINE = 48;
+// 变成"报一次红"。2026-12-08 排掉词典条目后，真实数字是 **48**；
+// 2026-12-28（1.3.0）把剩下的 48 处也全清成了 0：核心/数据层的异常提示语、
+// 统计口径单位、时段页长提示、设置页降级提示等均改走 `Loc.p(en, zh)`，
+// 唯一例外是 `KofAccessibility.BLOCK_TITLES` 的中文系统标题（故意不在 Loc 里，
+// 已改用 \u 转义）。
+const BASELINE = 0;
 
 const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
 const ONLY_PUNCT = /^[\s\u3000-\u303f\uff00-\uffef·｜—…]+$/;
@@ -154,6 +155,11 @@ for (const f of files) {
 
 const total = hits.length;
 console.log('Android 硬编码中文：%d 处（基线 %d）', total, BASELINE);
+// `--list`：把当前所有命中逐条打出来（清理时照单施工，不影响退出码）
+if (process.argv.includes('--list')) {
+  for (const h of hits) console.log('  %s:%d  %s', h.file, h.line, h.text);
+  process.exit(0);
+}
 if (total > BASELINE) {
   console.log('');
   console.log('新增了 %d 处没走 Loc.p 的中文，英文界面里会直接冒出来：', total - BASELINE);

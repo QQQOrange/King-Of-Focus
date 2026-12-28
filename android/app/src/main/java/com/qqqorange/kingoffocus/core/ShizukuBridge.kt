@@ -69,7 +69,15 @@ object ShizukuBridge {
             return
         }
         runCatching { Shizuku.requestPermission(REQ_CODE) }
-            .onFailure { toastHint(ctx, "申请失败：" + (it.message ?: "Shizuku 拒绝")) }
+            .onFailure {
+        toastHint(
+            ctx,
+            Loc.p(
+                "Request failed: " + (it.message ?: "Shizuku denied"),
+                "申请失败：" + (it.message ?: "Shizuku 拒绝"),
+            ),
+        )
+    }
     }
 
     /** 连接用户服务（幂等）。连上之后 [exec] 才可用 */

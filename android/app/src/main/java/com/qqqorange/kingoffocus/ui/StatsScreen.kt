@@ -604,13 +604,13 @@ fun StatsScreen(cfg: Config) {
         Panel {
             Row(Modifier.fillMaxWidth()) {
                 KV(Loc.t("时长"), fmtDuration(onScope.secs + offScope.secs))
-                KV(Loc.t("次数"), if (onScope.sessions + offScope.sessions > 0) "${onScope.sessions + offScope.sessions} 次" else "—")
-                KV(Loc.t("活跃整点"), "${metrics.activeHours} 个")
+                KV(Loc.t("次数"), if (onScope.sessions + offScope.sessions > 0) Loc.p("${onScope.sessions + offScope.sessions}×", "${onScope.sessions + offScope.sessions} 次") else "—")
+                KV(Loc.t("活跃整点"), Loc.p("${metrics.activeHours}", "${metrics.activeHours} 个"))
             }
             Spacer(Modifier.height(6.dp))
             Text(
                 Loc.t("日均 ") + fmtDuration((onScope.secs + offScope.secs) / avgBase) +
-                    Loc.t(" · 峰值 ") + (if (metrics.peakHour >= 0) "${metrics.peakHour} 点（${fmtDuration(metrics.peakSecs)}）" else "—") +
+                    Loc.t(" · 峰值 ") + (if (metrics.peakHour >= 0) Loc.p("${metrics.peakHour}:00 (${fmtDuration(metrics.peakSecs)})", "${metrics.peakHour} 点（${fmtDuration(metrics.peakSecs)}）") else "—") +
                     Loc.t(" · 平均一次 ") + (
                         if (onScope.sessions + offScope.sessions > 0)
                             fmtDuration((onScope.secs + offScope.secs) / (onScope.sessions + offScope.sessions))
@@ -696,11 +696,9 @@ fun StatsScreen(cfg: Config) {
 @Composable
 private fun ReportArchiveDialog(ctx: android.content.Context, onClose: () -> Unit) {
     var items by remember { mutableStateOf(ReportStore.list()) }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(Loc.t("已保存的报告")) },
-        text = {
-            Column(Modifier.fillMaxWidth().heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+    // 报告存档是一列可滚动的列表 → 底部抽屉，比居中弹窗能多放几份
+    AppSheet(title = Loc.t("已保存的报告"), onDismiss = onClose) { close ->
+        Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (items.isEmpty()) {
                     Text(Loc.t("还没有保存过。上面点「保存报告」就会存到本机。"), fontSize = 12.5.sp)
                 }
@@ -745,9 +743,8 @@ private fun ReportArchiveDialog(ctx: android.content.Context, onClose: () -> Uni
                     }
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = onClose) { Text(Loc.t("关闭")) } },
-    )
+        SheetButton(Loc.t("关闭"), primary = false) { close() }
+    }
 }
 
 // ------------------------------------------------------------------ 视图模型
@@ -1203,7 +1200,7 @@ private fun CompareRow(
             )
             Text(fmtDuration(secs), fontSize = 12.sp, color = cs.onSurface)
             Text(
-                "  · " + (if (sessions > 0) "$sessions 次" else "—") + "  · $share%",
+                "  · " + (if (sessions > 0) Loc.p("$sessions×", "$sessions 次") else "—") + "  · $share%",
                 fontSize = 10.sp,
                 color = cs.onSurfaceVariant,
             )
@@ -1362,7 +1359,7 @@ private fun DetailRow(
         Text(
             buildString {
                 if (item.sessions > 0) {
-                    append("${item.sessions} 次 · 平均 ")
+                    append(Loc.p("${item.sessions}× · avg ", "${item.sessions} 次 · 平均 "))
                     append(fmtDuration(item.avgSec))
                     append(Loc.t(" · 最长 "))
                     append(fmtDuration(item.longestSec))
@@ -1441,7 +1438,7 @@ private fun fmtShort(sec: Int): String {
     val m = sec / 60
     if (m < 60) return Loc.p("${m} min", "${m}分")
     val h = m / 60f
-    return if (h >= 10) "${h.toInt()}时" else String.format(Loc.t("%.1f时"), h)
+    return if (h >= 10) Loc.p("${h.toInt()}h", "${h.toInt()}时") else String.format(Loc.t("%.1f时"), h)
 }
 
 /**

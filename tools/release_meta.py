@@ -195,6 +195,7 @@ def check_android_fresh(apk):
     ]
     files = [
         os.path.join(ROOT, 'android', 'app', 'build.gradle.kts'),
+        os.path.join(ROOT, 'android', 'app', 'proguard-rules.pro'),
         os.path.join(ROOT, 'android', 'build.gradle.kts'),
         os.path.join(ROOT, 'android', 'settings.gradle.kts'),
         os.path.join(ROOT, 'android', 'gradle.properties'),
@@ -216,7 +217,7 @@ def check_android_fresh(apk):
             '安卓 APK 比源码旧，拒绝发版（否则发出去的是旧包）：\n'
             '  APK   %s（%s）\n'
             '  源码  %s（%s）\n'
-            '先构建再发：cd android && gradle assembleDebug'
+            '先构建再发：cd android && gradlew.bat assembleRelease（或 assembleDebug）'
             % (
                 os.path.relpath(apk, ROOT),
                 time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(apk_m)),

@@ -3,6 +3,7 @@ package com.qqqorange.kingoffocus.data
 import android.content.Context
 import com.qqqorange.kingoffocus.core.DistractMath
 import com.qqqorange.kingoffocus.core.StakeMath
+import com.qqqorange.kingoffocus.ui.Loc
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -98,13 +99,17 @@ object StakeStore {
         now: LocalDateTime = LocalDateTime.now(),
     ): Result<Stake> {
         val seg = DistractMath.segmentBounds(cfg, now)?.start
-            ?: return Result.failure(IllegalStateException("现在不在自律时段里，先开始一段再押"))
+            ?: return Result.failure(
+            IllegalStateException(Loc.p("Not in discipline hours right now — start a session before staking", "现在不在自律时段里，先开始一段再押")),
+        )
         val amt = amount.coerceIn(1, 100)
         if (list.any { it.seg == seg && it.settledAt == 0L }) {
-            return Result.failure(IllegalStateException("这一段已经押过了"))
+            return Result.failure(IllegalStateException(Loc.p("This session has already been staked", "这一段已经押过了")))
         }
         if (cfg.points < amt) {
-            return Result.failure(IllegalStateException("积分不够：押 $amt 分，你现在有 ${cfg.points} 分"))
+            return Result.failure(
+                IllegalStateException(Loc.p("Not enough points: staking $amt, you have ${cfg.points}", "积分不够：押 $amt 分，你现在有 ${cfg.points} 分")),
+            )
         }
         val s = Stake(seg = seg, amount = amt, at = epoch(now))
         list = (list + s).takeLast(MAX)
@@ -143,22 +148,30 @@ object StakeStore {
         var total = 0
         var changed = false
         val next = list.map { x ->
-            // 只数"这一节"里的打断：段的起止都能从排班算出来（段早就结束了也能算）
-            val segEnd = if (x.settledAt == 0L) {
-                val at = java.time.Instant.ofEpochSecond(x.seg)
-                    .atZone(ZoneId.systemDefault()).toLocalDateTime()
-                DistractMath.segmentBounds(cfg, at)?.end ?: 0L
-            } else {
-                0L
-            }
-            val blocks = if (x.settledAt == 0L) LedgerStore.countBetween(x.seg, segEnd, nowSec) else 0
-            val back = StakeMath.settleDecision(x, inSeg != null && inSeg == x.seg, nowSec, blocks)
-            if (back == null) {
+            // 只有真的到了"能结算"的时机才去读账本。
+            //
+            // 这一拍就是每秒一次：段内（inThis）以及段起点后不到 60 秒时，
+            // StakeMath.settleDecision 一定返回 null，以前却每次都先
+            // LedgerStore.countBetween() 读一遍当天账本 JSON（主线程时代每秒一次盘）。
+            // 判定条件与 settleDecision 的前两行保持一致。
+            val inThis = inSeg != null && inSeg == x.seg
+            val due = x.settledAt == 0L && x.seg > 0L && !inThis && nowSec - x.seg >= 60
+            if (!due) {
                 x
             } else {
-                total += back
-                changed = true
-                StakeMath.settled(x, nowSec, back)
+                // 只数"这一节"里的打断：段的起止都能从排班算出来（段早就结束了也能算）
+                val at = java.time.Instant.ofEpochSecond(x.seg)
+                    .atZone(ZoneId.systemDefault()).toLocalDateTime()
+                val segEnd = DistractMath.segmentBounds(cfg, at)?.end ?: 0L
+                val blocks = LedgerStore.countBetween(x.seg, segEnd, nowSec)
+                val back = StakeMath.settleDecision(x, false, nowSec, blocks)
+                if (back == null) {
+                    x
+                } else {
+                    total += back
+                    changed = true
+                    StakeMath.settled(x, nowSec, back)
+                }
             }
         }
         if (changed) {

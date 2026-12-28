@@ -13,13 +13,19 @@ android {
         applicationId = "com.qqqorange.kingoffocus"
         minSdk = 26
         targetSdk = 35
-        versionCode = 50
-        versionName = "0.7.13"
+        versionCode = 51
+        versionName = "1.3.0"
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // 1.3.0 起开启 R8 代码压缩 + 资源裁剪（keep 规则见 proguard-rules.pro）。
+            // 之前一直是 false，APK 解压后近 59 MB；release 与 debug 行为靠单测与规则兜底。
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // 沿用 debug 签名：老用户手机上装的是 debug 签名的旧版，换别的签名会因签名不一致
+            // 装不上去（只能卸载重装，而卸载会清掉配置）。侧载自用场景下的取舍。
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

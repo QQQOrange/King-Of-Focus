@@ -150,7 +150,7 @@ fun PermList(
                             },
                         )
                     } else {
-                        TextButton(onClick = { onFix(item) }) { Text("去开启", fontSize = 12.sp) }
+                        TextButton(onClick = { onFix(item) }) { Text(Loc.t("去开启"), fontSize = 12.sp) }
                     }
                 }
                 if (expanded) {

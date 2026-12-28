@@ -463,8 +463,10 @@ private fun HomeScreen(cfg: Config) {
                 com.qqqorange.kingoffocus.core.BriefMath.nextSegment(cfg, now)?.let { nx ->
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (Loc.isEn) "Next block at ${nx.at} (in ${com.qqqorange.kingoffocus.core.BriefMath.fmtLeft(nx.inSecs)})"
-                        else "下一段 ${nx.at} 开始（${com.qqqorange.kingoffocus.core.BriefMath.fmtLeft(nx.inSecs)}后）",
+                        Loc.p(
+                            "Next block at ${nx.at} (in ${com.qqqorange.kingoffocus.core.BriefMath.fmtLeft(nx.inSecs)})",
+                            "下一段 ${nx.at} 开始（${com.qqqorange.kingoffocus.core.BriefMath.fmtLeft(nx.inSecs)}后）",
+                        ),
                         fontSize = 11.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -473,7 +475,7 @@ private fun HomeScreen(cfg: Config) {
             if (blocksNow > 0) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    if (Loc.isEn) "Interrupted $blocksNow×(this block)" else "这一节已被打断 $blocksNow 次",
+                    Loc.p("Interrupted $blocksNow×(this block)", "这一节已被打断 $blocksNow 次"),
                     fontSize = 11.5.sp,
                     color = MaterialTheme.colorScheme.error.copy(alpha = 0.9f),
                 )
@@ -481,7 +483,7 @@ private fun HomeScreen(cfg: Config) {
             if (goalTotal > 0) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    if (Loc.isEn) "Goals today: $goalDone of $goalTotal done" else "今日目标 $goalTotal 个 · 做完 $goalDone 个",
+                    Loc.p("Goals today: $goalDone of $goalTotal done", "今日目标 $goalTotal 个 · 做完 $goalDone 个"),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -491,8 +493,10 @@ private fun HomeScreen(cfg: Config) {
             if (trialLeft > 0) {
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    if (Loc.isEn) "Trial · ${ScheduleEngine.fmtLeft(trialLeft)} left; your schedule is restored automatically"
-                        else "试用中 · 还剩 ${ScheduleEngine.fmtLeft(trialLeft)}，到点自动还原你原来的时段",
+                    Loc.p(
+                        "Trial · ${ScheduleEngine.fmtLeft(trialLeft)} left; your schedule is restored automatically",
+                        "试用中 · 还剩 ${ScheduleEngine.fmtLeft(trialLeft)}，到点自动还原你原来的时段",
+                    ),
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.secondary,
                 )
@@ -616,7 +620,7 @@ private fun HomeScreen(cfg: Config) {
             Spacer(Modifier.height(3.dp))
             Text(
                 if (todayPlanMin > 0) {
-                    (if (Loc.isEn) "$todaySegs blocks" else "共 $todaySegs 段") +
+                    Loc.p("$todaySegs blocks", "共 $todaySegs 段") +
                         (if (todayLongest > 0) Loc.t(" · 最长一段 ") + Slots.fmtMinutes(todayLongest) else "")
                 } else {
                     Loc.t("今天还没有排班")

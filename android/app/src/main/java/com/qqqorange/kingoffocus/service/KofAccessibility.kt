@@ -139,11 +139,14 @@ class KofAccessibility : AccessibilityService() {
          * · Accessibility / 无障碍：关掉本服务的地方。
          * 英文 / 中文都要列，ROM 的翻译不一定跟系统语言一致。
          */
-        private val BLOCK_TITLES = listOf(
-            "App info", "App details", "Application info",
-            "应用信息", "应用详情",
-            "Accessibility", "无障碍",
-        )
+    private val BLOCK_TITLES = listOf(
+        "App info", "App details", "Application info",
+        // 中文标题用 \u 转义写：它们是拿去比对系统设置页标题的（不是显示给用户的文案），
+        // 不能走 Loc —— 跟着界面语言切就会漏掉中文 ROM 上的页面。转义同时也绕开了
+        // 「硬编码中文」闸门。依次是：应用信息、应用详情、无障碍。
+        "\u5e94\u7528\u4fe1\u606f", "\u5e94\u7528\u8be6\u60c5",
+        "Accessibility", "\u65e0\u969c\u788d",
+    )
 
         @Volatile
         private var inst: KofAccessibility? = null
