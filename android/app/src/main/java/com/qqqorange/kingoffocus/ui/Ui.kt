@@ -193,11 +193,10 @@ fun Stepper(
 @Composable
 private fun StepBtn(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Box(
-        // 直径从 30dp 提到 40dp：30dp 在手机上按得中但按不准，
-        // 尤其这两颗是「调时长」这种要连点的按钮，误触一次就多一分钟。
-        // 40dp 视觉上仍是一个小圆点，触控面积却大了近一倍。
+        // 触控目标按 Material 的 48dp 下限来：这两颗是「调时长」这种要连点的按钮，
+        // 30dp 时按得中但按不准，误触一次就多一分钟。48dp 视觉上略大，但连点稳得多。
         Modifier
-            .size(40.dp)
+            .size(48.dp)
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
                 CircleShape,

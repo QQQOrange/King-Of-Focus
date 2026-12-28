@@ -330,6 +330,8 @@ function markOffline(on) {
   if (on) {
     if (!S.offline) {
       S.offline = true;
+      // 清掉指纹：恢复时要保证重新写一次（否则「内容没变」会跳过，红胶囊留在屏幕上）
+      delete pill.dataset.sig;
       pill.dataset.offline = '1';
       pill.textContent = I.t('与后台失联，正在重连…');
       pill.className = 'pill red';
@@ -348,10 +350,19 @@ function renderChrome() {
   if (!d) return;
   const on = d.runtime.disciplineOn;
   const pill = $('#statePill');
+  // 这一拍有没有真的改过骨架（胶囊 / 侧栏状态 / 主题按钮）。
+  // 以前每 1.5s 无条件重写这三处 innerHTML 并整体再翻一遍语言，
+  // 既产生无谓的 DOM churn，也会打断选中/焦点；内容没变就什么都不做。
+  let changed = false;
   // 失联期间别把"与后台失联"覆盖成"自律模式未开启"——那是在撒谎
   if (!S.offline) {
-    pill.className = 'pill' + (on ? ' on' : '');
-    pill.innerHTML = `<span class="dot"></span>${on ? '自律模式已开启' : '自律模式未开启'}`;
+    const cls = 'pill' + (on ? ' on' : '');
+    if (pill.dataset.sig !== cls) {
+      pill.dataset.sig = cls;
+      pill.className = cls;
+      pill.innerHTML = `<span class="dot"></span>${on ? '自律模式已开启' : '自律模式未开启'}`;
+      changed = true;
+    }
   }
 
   const now = new Date();
@@ -372,18 +383,29 @@ function renderChrome() {
   }
   parts.push(ext ? '浏览器插件：已连接' : '<span class="warn">浏览器插件：未连接</span>');
   if (!d.admin) parts.push('<span class="warn">未以管理员身份运行</span>');
-  $('#sideStatus').innerHTML = parts.join('<br>');
+  const sideEl = $('#sideStatus');
+  const sideHtml = parts.join('<br>');
+  if (sideEl && sideEl.dataset.sig !== sideHtml) {
+    sideEl.dataset.sig = sideHtml;
+    sideEl.innerHTML = sideHtml;
+    changed = true;
+  }
 
   const tb = $('#themeBtn');
   if (tb) {
     const pref = (d.config && d.config.settings.theme) || 'system';
     const cur = resolveTheme(pref);
     const label = pref === 'system' ? `◐ 跟随系统（${cur === 'light' ? '浅' : '深'}）` : cur === 'light' ? '☀ 浅色' : '☾ 深色';
-    tb.textContent = label;
+    if (tb.dataset.sig !== label) {
+      tb.dataset.sig = label;
+      tb.textContent = label;
+      changed = true;
+    }
   }
 
-  // 侧栏与状态胶囊刚被重写成中文（每秒都会走一遍），英文界面下要立刻翻回来
-  applyLangView();
+  // 只有这一拍真的重写过胶囊/侧栏/主题按钮才需要把这几块再翻回英文；
+  // 什么都没变时不必再遍历一遍 DOM。
+  if (changed) applyLangView();
 }
 
 /* ---------------- 激励语录（Hub 顶部） ----------------

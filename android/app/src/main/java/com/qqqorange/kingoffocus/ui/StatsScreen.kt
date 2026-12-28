@@ -248,15 +248,22 @@ fun StatsScreen(cfg: Config) {
                     picked = null
                 }
             }
-            // 小问号：必须"在但不抢眼"，一旦做得醒目，用户会先点它而不是先看数据
+            // 小问号：必须"在但不抢眼"，一旦做得醒目，用户会先点它而不是先看数据。
+            // 点击热区按 48dp 给足，视觉圆点仍保持 26dp（外层盒子负责点按，内层只画圆）。
             Box(
                 Modifier
-                    .size(26.dp)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), CircleShape)
+                    .size(48.dp)
                     .clickable { help = true },
                 contentAlignment = Alignment.Center,
             ) {
-                Text("?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Box(
+                    Modifier
+                        .size(26.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
 
