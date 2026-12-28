@@ -11,15 +11,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -107,8 +108,10 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
+                // 向导盖住整个界面，不走 Scaffold：状态栏/导航栏的避让要自己给
+                .systemBarsPadding()
                 .verticalScroll(scroll)
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .padding(horizontal = KofSpace.pageH, vertical = 16.dp),
         ) {
             // 步骤条：知道"还有几步"的人才不会半路放弃
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,7 +126,7 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                                     i < step -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)
                                     else -> MaterialTheme.colorScheme.surfaceVariant
                                 },
-                                RoundedCornerShape(2.dp),
+                                RoundedCornerShape(KofRadius.bar),
                             ),
                     )
                 }
@@ -140,57 +143,61 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                 0 -> {
                     OnboardTitle(Loc.p("When do you plan to study?", "你打算什么时候学？"))
                     OnboardSub(Loc.p("During these hours the things you should not open get blocked, and the lock cover comes up if you want it. Pick a window you can actually keep — smaller is fine.", "这段时间里，「不该开的东西」会被挡住；需要的话，锁机遮罩也会盖上来。先选一个你真能做到的时间——小一点没关系。"))
-                    Spacer(Modifier.height(18.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(Modifier.height(14.dp))
+                    val cs = MaterialTheme.colorScheme
+                    val sec = cs.secondary
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .background(cs.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(KofRadius.panel))
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
                         (0..6).forEach { i ->
                             val on = days.contains(i)
                             Box(
                                 Modifier
                                     .weight(1f)
-                                    .background(
-                                        if (on) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
-                                        else Color.Transparent,
-                                        RoundedCornerShape(10.dp),
-                                    )
+                                    .heightIn(min = 42.dp)
+                                    .clip(RoundedCornerShape(KofRadius.control))
+                                    .background(if (on) sec.copy(alpha = 0.18f) else Color.Transparent)
                                     .border(
                                         1.dp,
-                                        if (on) MaterialTheme.colorScheme.secondary
-                                        else MaterialTheme.colorScheme.surfaceVariant,
-                                        RoundedCornerShape(10.dp),
+                                        if (on) sec.copy(alpha = 0.6f) else Color.Transparent,
+                                        RoundedCornerShape(KofRadius.control),
                                     )
                                     .clickable {
                                         days = if (on) days - i else days + i
                                     }
-                                    .padding(vertical = 10.dp),
+                                    .padding(vertical = 8.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     nameOf(i),
-                                    fontSize = 13.sp,
+                                    fontSize = KofType.label,
                                     fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (on) MaterialTheme.colorScheme.secondary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = if (on) sec else cs.onSurfaceVariant,
                                 )
                             }
                         }
                     }
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Loc.p("From", "从"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Loc.p("From", "从"), fontSize = KofType.label, color = cs.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         HourPicker(from, 6, 23) { v -> from = v.coerceAtMost(to - 1) }
-                        Spacer(Modifier.width(14.dp))
-                        Text(Loc.p("to", "到"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.width(12.dp))
+                        Text(Loc.p("to", "到"), fontSize = KofType.label, color = cs.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         HourPicker(to, 7, 24) { v -> to = v.coerceAtLeast(from + 1) }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
                     // 用 OnboardMath 算分钟数：和真正写进配置的那张表同一口径
                     val mins = OnboardMath.minutesOf(OnboardMath.buildDays(days, from, to))
                     Text(
                         "$daysText ${fmtHour(from)}–${fmtHour(to)} · " +
                             Loc.p("${to - from} h a day, about ${mins / 60} h a week", "每天 ${to - from} 小时，每周约 ${mins / 60} 小时"),
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.secondary,
                     )
                 }
@@ -202,7 +209,7 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                     if (apps.isEmpty()) {
                         Text(
                             Loc.p("Could not read the app list (sometimes needs a permission). You can skip this step and add apps later under Rules.", "没读到应用列表（有时需要权限）。这一步可以跳过，以后在「自律规则」里随时能加。"),
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
@@ -213,29 +220,17 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                                     .fillMaxWidth()
                                     .clickable {
                                         picked = if (on) picked - a.pkg else picked + a.pkg
-                                    }
-                                    .padding(vertical = 9.dp),
+                                    },
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Box(
-                                    Modifier
-                                        .size(18.dp)
-                                        .background(
-                                            if (on) MaterialTheme.colorScheme.secondary else Color.Transparent,
-                                            RoundedCornerShape(5.dp),
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (on) MaterialTheme.colorScheme.secondary
-                                            else MaterialTheme.colorScheme.surfaceVariant,
-                                            RoundedCornerShape(5.dp),
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    if (on) Text("✓", fontSize = 11.sp, color = Color.White)
-                                }
-                                Spacer(Modifier.width(10.dp))
-                                Text(a.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                CheckMark(
+                                    checked = on,
+                                    onToggle = { _ -> picked = if (on) picked - a.pkg else picked + a.pkg },
+                                    tint = MaterialTheme.colorScheme.secondary,
+                                    onTint = MaterialTheme.colorScheme.onSecondary,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(a.label, fontSize = KofType.bodySm, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -251,7 +246,7 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                             if (picked.isEmpty()) Loc.p("Skipping this step (can add later)", "这一步先跳过（以后可以加）") else Loc.p("Blocking ${picked.size} apps", "挡住 ${picked.size} 个应用"),
                             "",
                         )
-                        PlanLine(Loc.p("Master switch: turned on at the end", Loc.p("Done", "自律总开关：完成后打开")), "")
+                        PlanLine(Loc.p("Master switch: turned on at the end", "自律总开关：完成后打开"), "")
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -262,22 +257,31 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(26.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Spacer(Modifier.height(24.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 if (step > 0) {
-                    OutlinedButton(onClick = { step-- }) { Text(Loc.p("Back", "上一步")) }
+                    OutlinedButton(onClick = { step-- }, modifier = Modifier.weight(1f)) {
+                        Text(Loc.p("Back", "上一步"), fontSize = KofType.body)
+                    }
                 }
-                Spacer(Modifier.weight(1f))
                 if (step < 2) {
                     Button(
                         onClick = { step++ },
                         enabled = step != 0 || days.isNotEmpty(),
-                    ) { Text(Loc.p("Next", "下一步")) }
+                        modifier = Modifier.weight(1f),
+                    ) { Text(Loc.p("Next", "下一步"), fontSize = KofType.body) }
                 } else {
-                    Button(onClick = {
-                        apply()
-                        onExit()
-                    }) { Text(Loc.p("Done", "完成")) }
+                    Button(
+                        onClick = {
+                            apply()
+                            onExit()
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) { Text(Loc.p("Done", "完成"), fontSize = KofType.body) }
                 }
             }
             Spacer(Modifier.height(40.dp))
@@ -289,38 +293,41 @@ private fun fmtHour(h: Int): String = if (h >= 24) "24:00" else h.toString().pad
 
 @Composable
 private fun OnboardTitle(t: String) {
-    Text(t, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
+    Text(t, fontSize = KofType.hero, fontWeight = FontWeight.Bold, lineHeight = 30.sp)
 }
 
 @Composable
 private fun OnboardSub(t: String) {
     Spacer(Modifier.height(8.dp))
-    Text(t, fontSize = 12.5.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(t, fontSize = KofType.bodySm, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
 private fun PlanLine(a: String, b: String) {
     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(a, fontSize = 12.5.sp)
-        Spacer(Modifier.weight(1f))
+        Text(a, fontSize = KofType.bodySm, modifier = Modifier.weight(1f, fill = false))
         if (b.isNotEmpty()) {
-            Text(b, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Text(b, fontSize = KofType.sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
-/** 小时选择器：一个按钮循环往前，够用且不用引入下拉菜单 */
+/** 小时选择器：点一下循环前进，够用且不用引入下拉菜单 */
 @Composable
 private fun HourPicker(value: Int, min: Int, max: Int, onChange: (Int) -> Unit) {
     Box(
         Modifier
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(KofRadius.pill))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
             .clickable {
                 val next = if (value >= max) min else value + 1
                 onChange(next)
             }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Text(fmtHour(value), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(fmtHour(value), fontSize = KofType.body, fontWeight = FontWeight.SemiBold)
     }
 }

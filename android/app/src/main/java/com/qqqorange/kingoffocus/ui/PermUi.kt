@@ -11,13 +11,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,7 +117,8 @@ fun PermList(
                     // 展开状态由调用方持有：这个列表挂在每秒都会重组的页面上，
                     // 放在内部 remember 里会被"每秒一次的重组"重置（点了没反应）。
                     .clickable { onToggle(item.spec.id) }
-                    .padding(vertical = 7.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 4.dp),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -126,11 +128,11 @@ fun PermList(
                     )
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(item.spec.title, fontSize = 13.5.sp)
+                        Text(item.spec.title, fontSize = KofType.bodySm, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(2.dp))
                         Text(
                             item.hint,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             lineHeight = 14.sp,
                             color = if (item.state == PermState.OK || item.state == PermState.NOT_NEEDED) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -146,7 +148,7 @@ fun PermList(
                             color = if (item.state == PermState.NOT_NEEDED) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             } else {
-                                Color(0xFF34C759)
+                                KofColors.success
                             },
                         )
                     } else {
@@ -173,13 +175,13 @@ private fun DocLine(label: String, text: String, warn: Boolean = false) {
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
         Text(
             label,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.width(56.dp),
         )
         Text(
             text,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             lineHeight = 15.sp,
             color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
@@ -187,8 +189,9 @@ private fun DocLine(label: String, text: String, warn: Boolean = false) {
     }
 }
 
+@Composable
 private fun dotColor(state: PermState): Color = when (state) {
-    PermState.OK -> Color(0xFF34C759)
-    PermState.NOT_NEEDED -> Color(0xFF9E9E9E)
-    else -> Color(0xFFFF5C5C)
+    PermState.OK -> KofColors.success
+    PermState.NOT_NEEDED -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    else -> MaterialTheme.colorScheme.error
 }

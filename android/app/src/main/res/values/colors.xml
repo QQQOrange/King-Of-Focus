@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#040D34</color>
+    <!-- 启动窗口底色：与 Compose 里 background（浅色 0xFFF6F8FB / 深色 0xFF0B0E11）一致，
+         否则冷启动那一瞬会先闪一下黑再变亮，深色模式下闪一下白。 -->
+    <color name="kof_window_bg">#F6F8FB</color>
 </resources>

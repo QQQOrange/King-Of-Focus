@@ -1,27 +1,18 @@
 package com.qqqorange.kingoffocus.ui
 
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,9 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qqqorange.kingoffocus.data.ReviewData
@@ -71,55 +60,30 @@ fun ReviewScreen(onBack: () -> Unit, onOpenDistract: () -> Unit) {
     val scroll = rememberScrollState()
     val t = texts ?: List(ReviewStore.Q_COUNT) { "" }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 8.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(Loc.t("‹ 返回"), fontSize = 14.sp) }
-            Spacer(Modifier.width(2.dp))
-            Text(Loc.t("周复盘"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        }
+    ScreenColumn(modifier = Modifier.systemBarsPadding(), scroll = scroll) {
+        BackHeader(title = Loc.t("周复盘"), onBack = onBack)
         Text(
             Loc.t("五个问题，数字已经填好。每题用一两句回答就行——那一两句才是复盘的全部产出。"),
-            fontSize = 11.sp,
+            fontSize = KofType.label,
+            lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 8.dp),
         )
 
         Panel {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(0L to Loc.t("本周"), 1L to Loc.t("上周")).forEach { (v, label) ->
-                    val on = offset == v
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .background(
-                                if (on) MaterialTheme.colorScheme.secondary.copy(alpha = 0.16f)
-                                else Color.Transparent,
-                                RoundedCornerShape(10.dp),
-                            )
-                            .clickable { offset = v }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) MaterialTheme.colorScheme.secondary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+            Segmented(
+                options = listOf(0L to Loc.t("本周"), 1L to Loc.t("上周")),
+                selected = offset,
+                onSelect = { offset = it },
+                accent = MaterialTheme.colorScheme.secondary,
+            )
             Spacer(Modifier.height(8.dp))
             val s = snap
             if (loading || s == null) {
-                Text(Loc.t("正在汇总这一周…"), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Loc.t("正在汇总这一周…"), fontSize = KofType.sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Text(
                     "${s.weekStart} ~ ${s.weekEnd}",
-                    fontSize = 11.sp,
+                    fontSize = KofType.sub,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -130,7 +94,7 @@ fun ReviewScreen(onBack: () -> Unit, onOpenDistract: () -> Unit) {
             val qs = questions(s)
             qs.forEachIndexed { i, q ->
                 Panel {
-                    Text(q.data, fontSize = 11.5.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(q.data, fontSize = 12.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(5.dp))
                     Text(q.ask, fontSize = 13.sp, lineHeight = 20.sp)
                     Spacer(Modifier.height(6.dp))
