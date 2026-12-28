@@ -97,12 +97,40 @@ object Store {
             }
     }
 
+    /** 最近一次落盘失败的原因（成功为 null），给日志/界面一个能说清楚的线索 */
+    @Volatile
+    var lastSaveError: String? = null
+        private set
+
     @Synchronized
     fun save(cfg: Config) {
-        val stamped = normalize(cfg).copy(
-            updatedAt = System.currentTimeMillis() / 1000,
+        writeState(
+            normalize(cfg).copy(
+                updatedAt = System.currentTimeMillis() / 1000,
+            ),
         )
-        val text = json.encodeToString(Config.serializer(), stamped)
+    }
+
+    /**
+     * 安静写回：只改记账类字段（同步结果 / 上次同步时间等），**不刷新 updatedAt**。
+     *
+     * 用 save()/update() 会把 updatedAt 顶到"现在"，让自动备份永远判定"本机有新改动"，
+     * 每次回到应用都重复上传一份。
+     */
+    @Synchronized
+    fun updateQuiet(block: (Config) -> Config) {
+        writeState(normalize(block(_state.value)))
+    }
+
+    /**
+     * 原子落盘：写 .tmp → fsync → rename。
+     *
+     * 任何一步失败都**不**退化成直接写目标文件：直接写会先把原文件截断成 0 字节，
+     * 写到一半失败（存储满 / 断电）就把配置整个丢了。旧文件留在原地，错误记进
+     * lastSaveError 并打日志，内存状态照常更新（界面不至于卡死）。
+     */
+    private fun writeState(next: Config) {
+        val text = json.encodeToString(Config.serializer(), next)
         val tmp = File(file.parentFile, "config.json.tmp")
         try {
             // 必须 fsync 再 rename。
@@ -118,24 +146,27 @@ object Store {
             }
         } catch (e: Exception) {
             runCatching { tmp.delete() }
-            // 写临时文件都失败（存储满 / 权限异常）：直接写目标文件兜底
-            runCatching { file.writeText(text) }
-            _state.value = stamped
+            lastSaveError = e.message ?: e.javaClass.simpleName
+            android.util.Log.e("KofStore", "写入配置临时文件失败，保留旧配置", e)
+            _state.value = next
             return
         }
         if (!tmp.renameTo(file)) {
-            // rename 失败（跨卷、被占用）：退化成直接写，至少别丢数据
-            file.writeText(text)
-            tmp.delete()
+            lastSaveError = "rename config.json.tmp failed"
+            android.util.Log.e("KofStore", "替换配置文件失败，保留旧配置")
+            _state.value = next
+            return
         }
-        _state.value = stamped
+        lastSaveError = null
+        _state.value = next
     }
 
     @Synchronized
     fun update(block: (Config) -> Config) {
         val next = normalize(block(_state.value))
+        // 不要在这里再写一次 `_state.value = next`：save() 发布的是带新 updatedAt 的
+        // stamped 版本，覆盖回去会让内存的 updatedAt 落后于磁盘。
         save(next)
-        _state.value = next
     }
 
     /** 只改内存不落盘（拖动滑块这类高频操作先用它，松手再 save） */

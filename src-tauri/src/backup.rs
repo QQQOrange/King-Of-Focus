@@ -651,11 +651,10 @@ fn commit(shared: &Shared, next: Config) -> Result<(), String> {
         let dst = cfg::data_dir().join(format!("config.pre-restore-{ts}.json"));
         let _ = std::fs::copy(&src, &dst);
     }
-    cfg::save(&next)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = next;
-    }
-    Ok(())
+    shared.update_config(move |c| {
+        *c = next;
+        Ok(())
+    })
 }
 
 // ---------------- 云端备份（WebDAV） ----------------

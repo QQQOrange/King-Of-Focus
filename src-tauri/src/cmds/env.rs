@@ -158,28 +158,27 @@ pub fn browser_set_path(
     path: String,
 ) -> Result<String, String> {
     let trimmed = path.trim().trim_matches('"').to_string();
-    let mut c = shared.config();
 
     if trimmed.is_empty() {
-        c.settings.browser_exe.remove(&key);
-        cfg::save(&c)?;
-        if let Ok(mut w) = shared.cfg.write() {
-            *w = c.clone();
-        }
-        crate::browsers::set_custom_exe(c.settings.browser_exe.clone());
-        sync_custom_browsers(&c);
+        let map = shared.update_config(|c| {
+            c.settings.browser_exe.remove(&key);
+            Ok(c.settings.browser_exe.clone())
+        })?;
+        crate::browsers::set_custom_exe(map);
+        let cfg = shared.config();
+        sync_custom_browsers(&cfg);
         return Ok("已清除自定义路径，改为自动检测".into());
     }
 
     let p = crate::browsers::validate_exe(&trimmed)?;
     let normalized = p.to_string_lossy().to_string();
-    c.settings.browser_exe.insert(key.clone(), normalized.clone());
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c.clone();
-    }
-    crate::browsers::set_custom_exe(c.settings.browser_exe.clone());
-    sync_custom_browsers(&c);
+    let map = shared.update_config(|c| {
+        c.settings.browser_exe.insert(key.clone(), normalized.clone());
+        Ok(c.settings.browser_exe.clone())
+    })?;
+    crate::browsers::set_custom_exe(map);
+    let cfg = shared.config();
+    sync_custom_browsers(&cfg);
     Ok(format!("已保存：{normalized}"))
 }
 
@@ -200,39 +199,35 @@ pub fn browser_custom_save(
     let p = crate::browsers::validate_exe(&exe)?;
     let normalized = p.to_string_lossy().to_string();
 
-    let mut c = shared.config();
     let cid = if id.trim().is_empty() {
         format!("c{}", chrono::Local::now().timestamp_millis())
     } else {
         id.trim().to_string()
     };
     let page = ext_page.trim().to_string();
-    if let Some(b) = c.settings.custom_browsers.iter_mut().find(|b| b.id == cid) {
-        b.name = name.clone();
-        b.exe = normalized.clone();
-        b.ext_page = page.clone();
-    } else {
-        if c.settings.custom_browsers.len() >= 16 {
-            return Err("最多登记 16 个自定义浏览器".into());
+    let list = shared.update_config(|c| {
+        if let Some(b) = c.settings.custom_browsers.iter_mut().find(|b| b.id == cid) {
+            b.name = name.clone();
+            b.exe = normalized.clone();
+            b.ext_page = page.clone();
+        } else {
+            if c.settings.custom_browsers.len() >= 16 {
+                return Err("最多登记 16 个自定义浏览器".into());
+            }
+            c.settings.custom_browsers.push(crate::model::CustomBrowser {
+                id: cid.clone(),
+                name: name.clone(),
+                exe: normalized.clone(),
+                ext_page: page.clone(),
+            });
         }
-        c.settings.custom_browsers.push(crate::model::CustomBrowser {
-            id: cid.clone(),
-            name: name.clone(),
-            exe: normalized.clone(),
-            ext_page: page,
-        });
-    }
-    crate::cfg::sanitize(&mut c);
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c.clone();
-    }
-    let list: Vec<(String, String, String, String)> = c
-        .settings
-        .custom_browsers
-        .iter()
-        .map(|b| (b.id.clone(), b.name.clone(), b.exe.clone(), b.ext_page.clone()))
-        .collect();
+        crate::cfg::sanitize(c);
+        Ok(c.settings
+            .custom_browsers
+            .iter()
+            .map(|b| (b.id.clone(), b.name.clone(), b.exe.clone(), b.ext_page.clone()))
+            .collect::<Vec<_>>())
+    })?;
     crate::browsers::set_custom_browsers_all(list);
     Ok(json!({"ok": true, "id": cid, "name": name, "exe": normalized}))
 }
@@ -241,22 +236,18 @@ pub fn browser_custom_save(
 /// 删掉一个自定义浏览器
 #[tauri::command]
 pub fn browser_custom_remove(shared: State<'_, Arc<Shared>>, id: String) -> Result<Value, String> {
-    let mut c = shared.config();
-    let before = c.settings.custom_browsers.len();
-    c.settings.custom_browsers.retain(|b| b.id != id);
-    if c.settings.custom_browsers.len() == before {
-        return Err("没找到这条记录".into());
-    }
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c.clone();
-    }
-    let list: Vec<(String, String, String, String)> = c
-        .settings
-        .custom_browsers
-        .iter()
-        .map(|b| (b.id.clone(), b.name.clone(), b.exe.clone(), b.ext_page.clone()))
-        .collect();
+    let list = shared.update_config(|c| {
+        let before = c.settings.custom_browsers.len();
+        c.settings.custom_browsers.retain(|b| b.id != id);
+        if c.settings.custom_browsers.len() == before {
+            return Err("没找到这条记录".into());
+        }
+        Ok(c.settings
+            .custom_browsers
+            .iter()
+            .map(|b| (b.id.clone(), b.name.clone(), b.exe.clone(), b.ext_page.clone()))
+            .collect::<Vec<_>>())
+    })?;
     crate::browsers::set_custom_browsers_all(list);
     Ok(json!({"ok": true}))
 }
@@ -390,28 +381,27 @@ pub async fn set_run_as_admin(
     // 同上：这条路径里也会走 ShellExecuteW(runas)
     let shared = shared.inner().clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-        let mut c = shared.config();
-        let before = c.settings.run_as_admin;
         let need_restart = enabled && !is_admin();
-        // 只有"需要真重启"时才拦；单纯把开关关掉不重启，不该被纪律限制挡住
-        if need_restart {
-            if let Some(why) = crate::discipline::exit_blocked(&c) {
-                return Err(format!("{why}；切换管理员模式要重启程序，请等这一段结束后再操作"));
+        let before = shared.update_config(|c| {
+            let before = c.settings.run_as_admin;
+            // 只有"需要真重启"时才拦；单纯把开关关掉不重启，不该被纪律限制挡住
+            if need_restart {
+                if let Some(why) = crate::discipline::exit_blocked(c) {
+                    return Err(format!(
+                        "{why}；切换管理员模式要重启程序，请等这一段结束后再操作"
+                    ));
+                }
             }
-        }
-        c.settings.run_as_admin = enabled;
-        cfg::save(&c)?;
-        if let Ok(mut w) = shared.cfg.write() {
-            *w = c.clone();
-        }
+            c.settings.run_as_admin = enabled;
+            Ok(before)
+        })?;
         if need_restart {
             if let Err(e) = restart_as_admin_inner(&app, &shared) {
                 // 没提权成功就把开关退回去，避免"界面显示已开启、实际没生效"
-                c.settings.run_as_admin = before;
-                let _ = cfg::save(&c);
-                if let Ok(mut w) = shared.cfg.write() {
-                    *w = c;
-                }
+                let _ = shared.update_config(|c| {
+                    c.settings.run_as_admin = before;
+                    Ok(())
+                });
                 return Err(e);
             }
         }

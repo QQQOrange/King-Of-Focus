@@ -13,8 +13,8 @@ android {
         applicationId = "com.qqqorange.kingoffocus"
         minSdk = 26
         targetSdk = 35
-        versionCode = 48
-        versionName = "0.7.11"
+        versionCode = 49
+        versionName = "0.7.12"
     }
 
     buildTypes {

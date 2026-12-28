@@ -198,9 +198,8 @@ async function tick() {
     const badge = document.getElementById('capN');
     const txt = n > 99 ? '99+' : n ? String(n) : '';
     if (badge.textContent !== txt) badge.textContent = txt;
-    // 关掉模块时把已经打开的输入框也收起来，否则会留下一个没有按钮的空面板
-    if (!on && !panel.hidden) closeCapture();
   } else if (!panel.hidden) {
+    // 关掉模块时把已经打开的输入框也收起来，否则会留下一个没有按钮的空面板
     closeCapture();
   }
 }

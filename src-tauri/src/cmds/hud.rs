@@ -31,27 +31,26 @@ pub fn hud_set_look(
     offset_x: Option<i32>,
     offset_y: Option<i32>,
 ) -> Result<(), String> {
-    let mut c = shared.config();
-    if let Some(v) = corner {
-        c.settings.hud.corner = v;
-    }
-    if let Some(v) = opacity {
-        c.settings.hud.opacity = v;
-    }
-    if let Some(v) = offset_x {
-        c.settings.hud.offset_x = v.max(0);
-    }
-    if let Some(v) = offset_y {
-        c.settings.hud.offset_y = v.max(0);
-    }
-    // 归一化（非法角回落 tr，透明度夹到 30–100）
-    c.settings.hud.corner = c.settings.hud.corner_norm().to_string();
-    c.settings.hud.opacity = c.settings.hud.opacity_pct();
-    crate::cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c.clone();
-    }
-    crate::monitor::place_hud(&app, &c);
+    shared.update_config(|c| {
+        if let Some(v) = corner {
+            c.settings.hud.corner = v;
+        }
+        if let Some(v) = opacity {
+            c.settings.hud.opacity = v;
+        }
+        if let Some(v) = offset_x {
+            c.settings.hud.offset_x = v.max(0);
+        }
+        if let Some(v) = offset_y {
+            c.settings.hud.offset_y = v.max(0);
+        }
+        // 归一化（非法角回落 tr，透明度夹到 30–100）
+        c.settings.hud.corner = c.settings.hud.corner_norm().to_string();
+        c.settings.hud.opacity = c.settings.hud.opacity_pct();
+        Ok(())
+    })?;
+    let cfg = shared.config();
+    crate::monitor::place_hud(&app, &cfg);
     Ok(())
 }
 
@@ -126,7 +125,10 @@ pub fn hud_state(shared: State<'_, Arc<Shared>>) -> Value {
         "locked": locked,
         // 遮罩开着、但不在自律时段里：HUD 这时也会显示（唯一能"记一笔"的入口），
         // 界面要说"遮罩中"而不是"专注中"。
-        "maskOn": shared.mask.on.load(std::sync::atomic::Ordering::Relaxed),
+        // 口径必须与 get_state 一致：用户意向 OR 自律接管，而不是只看 on。
+        "maskOn": shared.mask.on.load(std::sync::atomic::Ordering::Relaxed)
+            || (cfg.settings.mask.follow_schedule
+                && shared.mask.schedule_on.load(std::sync::atomic::Ordering::Relaxed)),
         "elapsed": elapsed,
         // 手动遮罩的秒表（没有自律时段时，HUD 用它当计时器）
         "maskElapsed": mask_elapsed,

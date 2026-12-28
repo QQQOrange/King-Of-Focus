@@ -5,6 +5,7 @@ const T = window.__TAURI__;
 const invoke = T && T.core ? T.core.invoke : async () => ({});
 
 const $ = (s) => document.querySelector(s);
+let footLang = '';
 
 const TXT = {
   'zh-CN': {
@@ -111,7 +112,11 @@ function paint(st) {
   if (uptimeMin >= 1) parts.push(L('up')(uptimeMin));
   parts.push(L('balance')(st.balance));
   $('#tag').textContent = parts.join(' · ');
-  $('#foot').innerHTML = L('foot');
+  // 页脚是固定文案：只跟着语言变，不必每秒重写一整段 innerHTML
+  if (LANG !== footLang) {
+    footLang = LANG;
+    $('#foot').innerHTML = L('foot');
+  }
 
   if (first) {
     first = false;
@@ -124,14 +129,17 @@ function paint(st) {
 $('#unlock').addEventListener('click', async () => {
   const btn = $('#unlock');
   btn.disabled = true;
+  let ok = false;
   try {
     await invoke('sleep_unlock', { minutes: unlockMin });
     $('#err').textContent = '';
+    ok = true;
     await tick();
   } catch (e) {
     $('#err').textContent = String(e).replace(/^Error:\s*/, '');
   } finally {
-    btn.disabled = false;
+    // 成功时交给 paint() 按余额决定按钮状态；只在失败时立刻恢复可重试
+    if (!ok) btn.disabled = false;
   }
 });
 

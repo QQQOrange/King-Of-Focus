@@ -73,20 +73,18 @@ pub fn config_reset_section(
 #[tauri::command]
 pub fn config_reset_undo(shared: State<'_, Arc<Shared>>) -> Result<Value, String> {
     let (prev, section, path) = crate::reset::load_latest()?;
-    let live = shared.config();
-    let mut next = prev;
-    // 积分和"另一台设备的统计"不跟着回滚：它们不是"设置"。
-    // 把积分回滚到快照，等于撤销这段时间赚到的分。
-    next.points = live.points.clone();
-    next.settings.peer_stats = live.settings.peer_stats.clone();
-    if let Some(why) = crate::discipline::config_replace_blocked(&live, &next) {
-        return Err(format!("{why}；现在不能撤销这次重置"));
-    }
-    {
-        let mut w = shared.cfg.write().map_err(|_| "配置锁被占用".to_string())?;
-        *w = next.clone();
-    }
-    cfg::save(&next)?;
+    shared.update_config(move |live| {
+        let mut next = prev;
+        // 积分和"另一台设备的统计"不跟着回滚：它们不是"设置"。
+        // 把积分回滚到快照，等于撤销这段时间赚到的分。
+        next.points = live.points.clone();
+        next.settings.peer_stats = live.settings.peer_stats.clone();
+        if let Some(why) = crate::discipline::config_replace_blocked(live, &next) {
+            return Err(format!("{why}；现在不能撤销这次重置"));
+        }
+        *live = next;
+        Ok(())
+    })?;
     apply_runtime_cfg(&shared);
     crate::reset::drop_snapshot(&path);
     crate::logs::write("reset", &format!("撤销重置：{section}"));
@@ -170,14 +168,11 @@ pub fn backup_save(
     password: String,
     auto_on_start: bool,
 ) -> Result<(), String> {
-    let mut c = shared.config();
-    c.settings.backup.password = password;
-    c.settings.backup.auto_on_start = auto_on_start;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
-    Ok(())
+    shared.update_config(|c| {
+        c.settings.backup.password = password;
+        c.settings.backup.auto_on_start = auto_on_start;
+        Ok(())
+    })
 }
 
 

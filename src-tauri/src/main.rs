@@ -57,6 +57,7 @@ use tauri::Manager;
 extern "system" {
     fn CreateMutexW(attr: *const u8, owner: i32, name: *const u16) -> *mut std::ffi::c_void;
     fn CloseHandle(h: *mut std::ffi::c_void) -> i32;
+    fn SetLastError(code: u32);
 }
 
 const INSTANCE_MUTEX: &str = "Local\\KingOfFocus-SingleInstance";
@@ -69,11 +70,32 @@ static INSTANCE_LOCK: std::sync::atomic::AtomicPtr<std::ffi::c_void> =
 fn create_instance_lock() -> bool {
     let name: Vec<u16> = format!("{INSTANCE_MUTEX}\0").encode_utf16().collect();
     unsafe {
+        // 先清零上次错误码：CreateMutexW 在"已存在"时会设 183，成功时不保证清掉旧值。
+        SetLastError(0);
         let h = CreateMutexW(std::ptr::null(), 1, name.as_ptr());
+        let err = std::io::Error::last_os_error();
         if h.is_null() {
-            return true;
+            return match err.raw_os_error() {
+                // 183 = 句柄存在但打不开（已持有）；5 = ACCESS_DENIED，同名互斥体由提权实例持有。
+                // 两种情况都说明已经有一个实例在跑 —— 必须拦住重复启动，
+                // 不能像以前那样 fail-open（否则提权实例旁边还能再起一个普通实例）。
+                Some(183) | Some(5) => {
+                    if err.raw_os_error() == Some(5) {
+                        logs::write("boot", "单实例锁：已有实例在运行且权限更高（ACCESS_DENIED）");
+                    }
+                    false
+                }
+                // 其它失败（极少数受限环境）：宁可放行也别让程序彻底打不开，但必须留痕。
+                _ => {
+                    logs::write(
+                        "boot",
+                        &format!("单实例锁创建失败，按放行处理：{err}"),
+                    );
+                    true
+                }
+            };
         }
-        if std::io::Error::last_os_error().raw_os_error() == Some(183) {
+        if err.raw_os_error() == Some(183) {
             // 已存在：必须关掉这个句柄，否则互斥体对象永远不销毁，
             // 提权副本会一直拿到 183，永远接不了班。
             CloseHandle(h);

@@ -376,6 +376,7 @@ function overviewSig() {
     rt.blockedApps || 0,
     rt.blockedSites || 0,
     rt.locked ? 1 : 0,
+    rt.lockUntilText || '',
     (rt.lockNames || []).join(','),
     (rt.active || []).map((a) => a.name).join(','),
     (rt.events || []).length,

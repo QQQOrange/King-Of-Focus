@@ -155,7 +155,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
         SectionTitle(Loc.p("$day · today's list (${dayItems.size})", "$day · 当天清单（${dayItems.size} 条）"))
         Panel {
             if (groups.isEmpty()) {
-                EmptyHint(Loc.p("Nothing recorded this day.\\nWhen a thought pops up while focusing, tap “capture” on the cover.", "这天还没有记录。\n专注时想到什么，在遮罩上点「记一笔」就行。"))
+                EmptyHint(Loc.p("Nothing recorded this day.\nWhen a thought pops up while focusing, tap “capture” on the cover.", "这天还没有记录。\n专注时想到什么，在遮罩上点「记一笔」就行。"))
             } else {
                 groups.forEachIndexed { gi, g ->
                     if (gi > 0) Spacer(Modifier.height(10.dp))

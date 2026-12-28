@@ -124,6 +124,32 @@ object CloudSync {
         return runCatching { stampFmt.parse(head)?.time?.div(1000) ?: 0L }.getOrDefault(0L)
     }
 
+    /**
+     * 解析 WebDAV 的 `getlastmodified`（HTTP-date，通常形如 `Sat, 31 Oct 2026 13:00:00 GMT`）。
+     *
+     * 固定名的自动备份（[AUTO_NAME]）没有文件名时间戳，只能靠服务器给的 Last-Modified
+     * 判断"云端这份是什么时候传的"。解析失败返回 0。
+     */
+    fun modifiedOf(modified: String): Long {
+        if (modified.isBlank()) return 0L
+        // RFC 1123 / RFC 850 / asctime 三种常见格式都试一遍（不同 WebDAV 实现写法不一）
+        val fmts = listOf(
+            "EEE, dd MMM yyyy HH:mm:ss zzz",
+            "EEEE, dd-MMM-yy HH:mm:ss zzz",
+            "EEE MMM d HH:mm:ss yyyy",
+        )
+        for (p in fmts) {
+            val t = runCatching {
+                SimpleDateFormat(p, Locale.US).parse(modified)?.time
+            }.getOrNull()
+            if (t != null) return t / 1000
+        }
+        return 0L
+    }
+
+    /** 一份远端备份的"新鲜度"时间戳：优先文件名里的备份时间，其次服务器 Last-Modified */
+    fun freshAt(e: Entry): Long = if (e.at > 0) e.at else modifiedOf(e.modified)
+
     /** 云端最新的一份（时间倒序第一条）；空列表 → null */
     fun latest(entries: List<Entry>): Entry? = sortDesc(entries).firstOrNull()
 

@@ -94,16 +94,6 @@ pub fn build_rule(apps: Vec<AppEntry>) -> Rule {
     r
 }
 
-fn save_cfg(shared: &Shared, mut c: Config) -> Result<(), String> {
-    crate::cfg::sanitize(&mut c);
-    c.updated_at = Local::now().timestamp();
-    crate::cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
-    Ok(())
-}
-
 /// 向导最后一步：写时段 + 写规则，并标记"走过了"。
 ///
 /// `apps` 是 exe 路径列表（桌面端规则条目就是路径）；空 = 这一步跳过。
@@ -117,33 +107,9 @@ pub fn apply(
     if crate::sleep::is_locked(shared) {
         return Err("睡眠时段锁定中，现在改不了设置".into());
     }
-    let mut c = shared.config();
 
-    // 1) 时段
+    // 1) 时段（纯计算，不碰配置）
     let prof = build_profile(&days, from_hour, to_hour, 25, 5);
-    match c.settings.focus_clock.profiles.iter_mut().find(|p| p.id == PROFILE_ID) {
-        Some(p) => *p = prof,
-        None => {
-            // 用户原本有一套"默认时段"但一格都没排时，直接替换掉：
-            // 留着两套空方案只会让人在「自律时段」页上多按一次切换。
-            let only_empty = c.settings.focus_clock.profiles.len() == 1
-                && c.settings.focus_clock.profiles[0]
-                    .days
-                    .iter()
-                    .flatten()
-                    .all(|h| !h.on);
-            if only_empty {
-                c.settings.focus_clock.profiles[0] = prof;
-            } else {
-                c.settings.focus_clock.profiles.push(prof);
-            }
-        }
-    }
-    // 两条路（覆盖 / 替换唯一的空方案）最后都落在同一个 id 上，直接写死更不容易看错
-    c.settings.focus_clock.active = PROFILE_ID.into();
-    c.settings.focus_clock.enabled = true;
-    c.settings.focus_clock.apply_rules = true;
-
     // 2) 规则（这一步可以空）
     let list: Vec<AppEntry> = apps
         .into_iter()
@@ -155,28 +121,59 @@ pub fn apply(
             value: p,
         })
         .collect();
-    if !list.is_empty() {
-        let r = build_rule(list);
-        match c.rules.iter_mut().find(|x| x.id == RULE_ID) {
-            Some(x) => *x = r,
-            None => c.rules.push(r),
+
+    shared.update_config(move |live| {
+        let mut c = live.clone();
+
+        // 1) 时段
+        match c.settings.focus_clock.profiles.iter_mut().find(|p| p.id == PROFILE_ID) {
+            Some(p) => *p = prof,
+            None => {
+                // 用户原本有一套"默认时段"但一格都没排时，直接替换掉：
+                // 留着两套空方案只会让人在「自律时段」页上多按一次切换。
+                let only_empty = c.settings.focus_clock.profiles.len() == 1
+                    && c.settings.focus_clock.profiles[0]
+                        .days
+                        .iter()
+                        .flatten()
+                        .all(|h| !h.on);
+                if only_empty {
+                    c.settings.focus_clock.profiles[0] = prof;
+                } else {
+                    c.settings.focus_clock.profiles.push(prof);
+                }
+            }
         }
-    }
+        // 两条路（覆盖 / 替换唯一的空方案）最后都落在同一个 id 上，直接写死更不容易看错
+        c.settings.focus_clock.active = PROFILE_ID.into();
+        c.settings.focus_clock.enabled = true;
+        c.settings.focus_clock.apply_rules = true;
 
-    // 3) 让"到点就盖遮罩"这件事真的发生：不打开这个，用户排完班什么都看不到
-    c.settings.mask.follow_schedule = true;
-    // 走过了，以后不再自动弹
-    c.settings.onboarded = Some(true);
+        if !list.is_empty() {
+            let r = build_rule(list);
+            match c.rules.iter_mut().find(|x| x.id == RULE_ID) {
+                Some(x) => *x = r,
+                None => c.rules.push(r),
+            }
+        }
 
-    // 新手引导是"一键换排班"：不设防的话它就是一条绕过固化的后门 ——
-    // 设置页里随时能重走一遍，点完就把正在生效的方案换掉，硬锁当场解除。
-    if let Some(why) = crate::discipline::discipline_violation(&shared.config(), &c) {
-        return Err(why);
-    }
-    if crate::discipline::is_locked(shared) {
-        return Err("自律固化中，现在不能改排班".into());
-    }
-    save_cfg(shared, c)?;
+        // 3) 让"到点就盖遮罩"这件事真的发生：不打开这个，用户排完班什么都看不到
+        c.settings.mask.follow_schedule = true;
+        // 走过了，以后不再自动弹
+        c.settings.onboarded = Some(true);
+
+        // 新手引导是"一键换排班"：不设防的话它就是一条绕过固化的后门 ——
+        // 设置页里随时能重走一遍，点完就把正在生效的方案换掉，硬锁当场解除。
+        if let Some(why) = crate::discipline::discipline_violation(live, &c) {
+            return Err(why);
+        }
+        if crate::discipline::lock_info(live).locked {
+            return Err("自律固化中，现在不能改排班".into());
+        }
+        crate::cfg::sanitize(&mut c);
+        *live = c;
+        Ok(())
+    })?;
     crate::mask::wake();
     // 排班变了：总览的"现在/下一段"要立刻跟着变，不能等 20 秒缓存过期
     crate::focus::brief_invalidate();
@@ -191,14 +188,6 @@ pub fn trial(shared: &Shared, minutes: u32) -> Result<Value, String> {
     let m = minutes.clamp(5, 120) as i64;
     let now = Local::now();
     let until = now.timestamp() + m * 60;
-    let mut c = shared.config();
-
-    // 上一套正在生效的方案：结束后要还回去
-    let prev = if c.settings.focus_clock.active.is_empty() {
-        c.settings.focus_clock.profiles.first().map(|p| p.id.clone()).unwrap_or_default()
-    } else {
-        c.settings.focus_clock.active.clone()
-    };
 
     // 从"现在这一分钟"到 +m 分钟：可能跨小时、跨天，逐分钟铺
     let mut grid = vec![vec![HourPlan::default(); 24]; 7];
@@ -251,33 +240,45 @@ pub fn trial(shared: &Shared, minutes: u32) -> Result<Value, String> {
         def_cap: 0,
         bound: Vec::new(),
     };
-    match c.settings.focus_clock.profiles.iter_mut().find(|p| p.id == TRIAL_ID) {
-        Some(p) => *p = prof,
-        None => c.settings.focus_clock.profiles.push(prof),
-    }
-    c.settings.focus_clock.active = TRIAL_ID.into();
-    // 试用要真的生效，所以这两项临时打开；**原来的状态记下来，结束时放回去**。
-    // 不放回去的话，本来关着自律在试用的用户，试完会突然开始被拦。
-    let prev_clock_enabled = c.settings.focus_clock.enabled;
-    let prev_follow = c.settings.mask.follow_schedule;
-    c.settings.focus_clock.enabled = true;
-    c.settings.mask.follow_schedule = true;
-    c.settings.trial = Some(Trial {
-        prev_active: prev,
-        until,
-        prev_clock_enabled,
-        prev_follow,
-    });
 
-    // 试用的作用是把当前这一小时改成 25/5 —— 这正是"改时长逃逸"要防的事，
-    // 所以和 apply 走同一道闸。
-    if let Some(why) = crate::discipline::discipline_violation(&shared.config(), &c) {
-        return Err(why);
-    }
-    if crate::discipline::is_locked(shared) {
-        return Err("自律固化中，现在不能开始试用".into());
-    }
-    save_cfg(shared, c)?;
+    shared.update_config(move |live| {
+        let mut c = live.clone();
+        // 上一套正在生效的方案：结束后要还回去
+        let prev = if c.settings.focus_clock.active.is_empty() {
+            c.settings.focus_clock.profiles.first().map(|p| p.id.clone()).unwrap_or_default()
+        } else {
+            c.settings.focus_clock.active.clone()
+        };
+        match c.settings.focus_clock.profiles.iter_mut().find(|p| p.id == TRIAL_ID) {
+            Some(p) => *p = prof,
+            None => c.settings.focus_clock.profiles.push(prof),
+        }
+        c.settings.focus_clock.active = TRIAL_ID.into();
+        // 试用要真的生效，所以这两项临时打开；**原来的状态记下来，结束时放回去**。
+        // 不放回去的话，本来关着自律在试用的用户，试完会突然开始被拦。
+        let prev_clock_enabled = c.settings.focus_clock.enabled;
+        let prev_follow = c.settings.mask.follow_schedule;
+        c.settings.focus_clock.enabled = true;
+        c.settings.mask.follow_schedule = true;
+        c.settings.trial = Some(Trial {
+            prev_active: prev,
+            until,
+            prev_clock_enabled,
+            prev_follow,
+        });
+
+        // 试用的作用是把当前这一小时改成 25/5 —— 这正是"改时长逃逸"要防的事，
+        // 所以和 apply 走同一道闸。
+        if let Some(why) = crate::discipline::discipline_violation(live, &c) {
+            return Err(why);
+        }
+        if crate::discipline::lock_info(live).locked {
+            return Err("自律固化中，现在不能开始试用".into());
+        }
+        crate::cfg::sanitize(&mut c);
+        *live = c;
+        Ok(())
+    })?;
     crate::mask::wake();
     crate::focus::brief_invalidate();
     Ok(json!({ "until": until, "minutes": m }))
@@ -291,27 +292,35 @@ pub fn trial(shared: &Shared, minutes: u32) -> Result<Value, String> {
 /// 为什么要有这句话：试用结束后遮罩会自己关掉。没有任何提示的话，
 /// 用户只会觉得"它自己坏了"，而不是"试用的 25 分钟到了"。
 pub fn tick_trial(shared: &Shared) -> bool {
+    // 快速路径：绝大多数拍里根本没有试用或还没到点，不要每秒抢写锁
     let c = shared.config();
     let Some(t) = c.settings.trial.clone() else { return false };
     if Local::now().timestamp() < t.until {
         return false;
     }
-    let mut c = c;
-    c.settings.focus_clock.profiles.retain(|p| p.id != TRIAL_ID);
-    if c.settings.focus_clock.active == TRIAL_ID {
-        // 还回原来那套；原来的已经没了就退回第一套
-        let back = if c.settings.focus_clock.profiles.iter().any(|p| p.id == t.prev_active) {
-            t.prev_active.clone()
-        } else {
-            c.settings.focus_clock.profiles.first().map(|p| p.id.clone()).unwrap_or_default()
-        };
-        c.settings.focus_clock.active = back;
-    }
-    // 时段开关与"自动开遮罩"都还原成试用之前的样子
-    c.settings.focus_clock.enabled = t.prev_clock_enabled;
-    c.settings.mask.follow_schedule = t.prev_follow;
-    c.settings.trial = None;
-    let _ = save_cfg(shared, c);
+    let _ = shared.update_config(|c| {
+        // 拿到锁后再确认一次：期间可能已被别的路径收尾
+        let Some(t) = c.settings.trial.clone() else { return Ok(()) };
+        if Local::now().timestamp() < t.until {
+            return Ok(());
+        }
+        c.settings.focus_clock.profiles.retain(|p| p.id != TRIAL_ID);
+        if c.settings.focus_clock.active == TRIAL_ID {
+            // 还回原来那套；原来的已经没了就退回第一套
+            let back = if c.settings.focus_clock.profiles.iter().any(|p| p.id == t.prev_active) {
+                t.prev_active.clone()
+            } else {
+                c.settings.focus_clock.profiles.first().map(|p| p.id.clone()).unwrap_or_default()
+            };
+            c.settings.focus_clock.active = back;
+        }
+        // 时段开关与"自动开遮罩"都还原成试用之前的样子
+        c.settings.focus_clock.enabled = t.prev_clock_enabled;
+        c.settings.mask.follow_schedule = t.prev_follow;
+        c.settings.trial = None;
+        crate::cfg::sanitize(c);
+        Ok(())
+    });
     crate::mask::wake();
     crate::focus::brief_invalidate();
     true
@@ -319,9 +328,10 @@ pub fn tick_trial(shared: &Shared) -> bool {
 
 /// 标记"走过了"（跳过）或"重来一遍"（设置页里的入口）
 pub fn set_done(shared: &Shared, done: bool) -> Result<(), String> {
-    let mut c = shared.config();
-    c.settings.onboarded = Some(done);
-    save_cfg(shared, c)
+    shared.update_config(|c| {
+        c.settings.onboarded = Some(done);
+        Ok(())
+    })
 }
 
 /// 给界面看的摘要（完成页 / 设置页都读它）

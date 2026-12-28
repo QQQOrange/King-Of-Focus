@@ -48,8 +48,12 @@ object CloudAuto {
                 val cur = Store.current
                 val list = (CloudSync.list(cur.cloud) as? CloudSync.Outcome.Ok)?.entries.orEmpty()
                 val remote = list.firstOrNull { it.name == CloudSync.AUTO_NAME }
-                // 云端那份已经是这次改动之后的了 → 没有新东西可传
-                if (remote != null && remote.at >= cur.updatedAt) {
+                // 云端那份已经是这次改动之后的了 → 没有新东西可传。
+                // 自动备份是固定文件名（不带时间戳），`remote.at` 恒为 0，
+                // 以前拿它和 updatedAt 比，条件永远不成立 → 每次回到应用都重传。
+                // 现在改用「文件名时间 → 服务器 Last-Modified」判新鲜度。
+                val remoteAt = remote?.let { CloudSync.freshAt(it) } ?: 0L
+                if (remote != null && remoteAt > 0 && remoteAt >= cur.updatedAt) {
                     null
                 } else {
                     val doc = Portable.toDoc(cur, Build.MODEL ?: "Android", appVersion(app))
@@ -69,7 +73,9 @@ object CloudAuto {
 
             if (result != null) {
                 val (ok, msg) = result
-                Store.update { c ->
+                // 安静写回：不改 updatedAt。用 Store.update 会把本地时间戳顶到"现在"，
+                // 下一次判定又变成"有改动"，等于永远重复上传。
+                Store.updateQuiet { c ->
                     c.copy(
                         cloud = c.cloud.copy(
                             lastStatus = msg,

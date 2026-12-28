@@ -133,12 +133,10 @@ fn handle(app: &tauri::AppHandle, shared: &Arc<Shared>, mut req: Request) {
             } else if let Some(why) = crate::discipline::exit_blocked(&cfg) {
                 reply(req, 200, json!({"ok": false, "why": why}).to_string());
             } else {
-                let mut c = cfg.clone();
-                c.settings.run_as_admin = true;
-                let saved = crate::cfg::save(&c);
-                if let Ok(mut w) = shared.cfg.write() {
-                    *w = c;
-                }
+                let saved = shared.update_config(|c| {
+                    c.settings.run_as_admin = true;
+                    Ok(())
+                });
                 match saved.and_then(|_| crate::cmds::spawn_elevated_self()) {
                     Ok(()) => {
                         reply(req, 200, json!({"ok": true, "restarting": true}).to_string());
@@ -517,8 +515,11 @@ fn state_json(shared: &Shared) -> String {
         .unwrap_or_default();
     json!({
         "active": !rules.is_empty(),
-        // 遮罩是否真的开着：以前这里写死 false，插件/脚本读到的永远是"没开"
-        "maskOn": shared.mask.on.load(std::sync::atomic::Ordering::Relaxed),
+        // 遮罩是否生效：以前这里写死 false，插件/脚本读到的永远是"没开"。
+        // 口径与 get_state 一致：用户意向 OR 自律时段自动接管。
+        "maskOn": shared.mask.on.load(std::sync::atomic::Ordering::Relaxed)
+            || (cfg.settings.mask.follow_schedule
+                && shared.mask.schedule_on.load(std::sync::atomic::Ordering::Relaxed)),
         "rules": rules,
         // 自律时段接管中：插件据此知道"现在不是按规则自己的时间表在拦"
         "clockOn": dstate.clock_on,
@@ -577,6 +578,15 @@ mod tests {
         shared.mask.on.store(true, std::sync::atomic::Ordering::Relaxed);
         let v: serde_json::Value = serde_json::from_str(&state_json(&shared)).unwrap();
         assert_eq!(v["maskOn"], serde_json::json!(true));
+
+        // 自律接管：用户没开遮罩（on=false），但跟随自律时段且时段生效 → 遮罩实际是开着的
+        let mut c = Config::default();
+        c.settings.mask.follow_schedule = true;
+        let shared = Shared::new(c);
+        shared.mask.on.store(false, std::sync::atomic::Ordering::Relaxed);
+        shared.mask.schedule_on.store(true, std::sync::atomic::Ordering::Relaxed);
+        let v: serde_json::Value = serde_json::from_str(&state_json(&shared)).unwrap();
+        assert_eq!(v["maskOn"], serde_json::json!(true), "自律接管时 maskOn 也必须为真");
     }
 
     /// 本地接口的请求体必须**有上限**：以前直接 read_to_string，

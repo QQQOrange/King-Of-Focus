@@ -65,48 +65,49 @@ pub fn quote_fetch(shared: State<'_, Arc<Shared>>, id: String) -> Result<Value, 
 #[tauri::command]
 pub fn points_unlock(shared: State<'_, Arc<Shared>>, minutes: u32) -> Result<Value, String> {
     let minutes = minutes.clamp(1, 120);
-    let mut c = shared.config();
-    // 没有在进行中的自律时段时不允许兑换，避免白花积分
-    let info = crate::discipline::lock_info(&c);
-    if !info.locked {
-        let now = crate::sched::now_local();
-        let d = crate::discipline::state(&c, &now);
-        // 自律时段（专注段）也算"正在进行"，口径与引擎保持一致
-        let running = d.clock_on || !crate::discipline::active_rules(&c, &now, &d).is_empty();
-        if !running {
-            return Err("当前没有正在进行的自律时段，不需要解锁".into());
+    // 校验 + 扣分 + 记解锁时间全部在配置写锁里完成，避免"读快照 → 保存"期间
+    // 被后台加分/另一次解锁覆盖（非原子写回）。
+    let (spent, balance, until) = shared.update_config(|c| {
+        // 没有在进行中的自律时段时不允许兑换，避免白花积分
+        let info = crate::discipline::lock_info(c);
+        if !info.locked {
+            let now = crate::sched::now_local();
+            let d = crate::discipline::state(c, &now);
+            // 自律时段（专注段）也算"正在进行"，口径与引擎保持一致
+            let running = d.clock_on || !crate::discipline::active_rules(c, &now, &d).is_empty();
+            if !running {
+                return Err("当前没有正在进行的自律时段，不需要解锁".into());
+            }
         }
-    }
-    let price = unlock_price(&c) * minutes as i64;
-    // 已经在解锁窗口里就拒绝：以前可以再买一次，钱照扣，
-    // 而到期时间被改成"现在 + 新买的分钟数"—— 可能比原来还短
-    //（15:00 买到 15:15，再买 5 分钟变成 15:07，白花 105 分）。
-    let now_ts = chrono::Local::now().timestamp();
-    if now_ts < c.points.unlock_until {
-        let left = (c.points.unlock_until - now_ts) / 60 + 1;
-        return Err(format!("这一轮已经解锁了（还剩约 {left} 分钟），等结束再买"));
-    }
-    if c.points.balance < price {
-        return Err(format!(
-            "积分不够：需要 {price} 分，你现在有 {} 分",
-            c.points.balance
-        ));
-    }
-    c.points.balance -= price;
-    // 用积分买断 = 主动提前退出这一段：押的分没收（这是质押唯一的"惩罚"出口）
+        let price = unlock_price(c) * minutes as i64;
+        // 已经在解锁窗口里就拒绝：以前可以再买一次，钱照扣，
+        // 而到期时间被改成"现在 + 新买的分钟数"—— 可能比原来还短
+        //（15:00 买到 15:15，再买 5 分钟变成 15:07，白花 105 分）。
+        let now_ts = chrono::Local::now().timestamp();
+        if now_ts < c.points.unlock_until {
+            let left = (c.points.unlock_until - now_ts) / 60 + 1;
+            return Err(format!("这一轮已经解锁了（还剩约 {left} 分钟），等结束再买"));
+        }
+        if c.points.balance < price {
+            return Err(format!(
+                "积分不够：需要 {price} 分，你现在有 {} 分",
+                c.points.balance
+            ));
+        }
+        c.points.balance -= price;
+        c.points.unlock_count_today += 1;
+        c.points.unlock_until = now_ts + (minutes as i64) * 60;
+        Ok((price, c.points.balance, c.points.unlock_until))
+    })?;
+    // 用积分买断 = 主动提前退出这一段：押的分没收（这是质押唯一的"惩罚"出口）。
+    // 必须在写锁释放之后调用：stake_forfeit 自己会读配置，放进闭包里会自锁死。
     crate::focus::stake_forfeit(&shared);
-    c.points.unlock_count_today += 1;
-    c.points.unlock_until = chrono::Local::now().timestamp() + (minutes as i64) * 60;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c.clone();
-    }
     crate::guard::stop_guard();
     Ok(json!({
         "ok": true,
-        "spent": price,
-        "balance": c.points.balance,
-        "until": c.points.unlock_until,
+        "spent": spent,
+        "balance": balance,
+        "until": until,
     }))
 }
 
@@ -287,12 +288,10 @@ pub fn distract_clear_done(day: String) -> Result<Value, String> {
 /// 免得用户为了这个勾选跑一趟「专注遮罩」页。
 #[tauri::command]
 pub fn distract_auto_mask(shared: State<'_, Arc<Shared>>, on: bool) -> Result<(), String> {
-    let mut c = shared.config();
-    c.settings.mask.follow_schedule = on;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
+    shared.update_config(|c| {
+        c.settings.mask.follow_schedule = on;
+        Ok(())
+    })?;
     // 立刻按新设置重算一次遮罩状态，不用等下一个轮询拍
     crate::mask::wake();
     Ok(())
@@ -308,19 +307,16 @@ pub fn distract_save(
     remind_max_days: i64,
     button_corner: String,
 ) -> Result<(), String> {
-    let mut c = shared.config();
+    // 间隔填 0 / 负数在界面上是"不重复提醒"，不是错误输入，所以这里不报错，只夹紧
     let d = crate::model::DistractCfg {
         enabled,
         button_corner,
         remind_minutes,
         remind_max_days,
-    };
-    let d = d.sanitized();
-    // 间隔填 0 / 负数在界面上是"不重复提醒"，不是错误输入，所以这里不报错，只夹紧
-    c.settings.distract = d;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
     }
-    Ok(())
+    .sanitized();
+    shared.update_config(|c| {
+        c.settings.distract = d;
+        Ok(())
+    })
 }

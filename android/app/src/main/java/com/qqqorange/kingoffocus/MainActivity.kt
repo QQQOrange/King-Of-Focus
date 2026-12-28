@@ -125,24 +125,31 @@ class MainActivity : ComponentActivity() {
                 val nowSec = System.currentTimeMillis() / 1000
                 if (!UpdateHub.due(c.update.lastCheck, c.update.intervalHours, nowSec)) return@launch
                 UpdateHub.busy.value = true
-                // 令牌跟着一起发：匿名每小时只有 60 次，共用网络时经常被别人用光
-                val token = c.update.token
-                val r = withContext(Dispatchers.IO) {
-                    UpdateClient.check(UpdateHub.REPO, appVersion(this@MainActivity), token)
+                try {
+                    // 令牌跟着一起发：匿名每小时只有 60 次，共用网络时经常被别人用光
+                    val token = c.update.token
+                    val r = withContext(Dispatchers.IO) {
+                        UpdateClient.check(UpdateHub.REPO, appVersion(this@MainActivity), token)
+                    }
+                    // 配额顺带查一次，存下来给设置页显示"还能查几次"
+                    val q = withContext(Dispatchers.IO) { UpdateClient.quota(token) }
+                    Store.update {
+                        it.copy(
+                            update = it.update.copy(
+                                lastCheck = nowSec,
+                                quotaLeft = q?.remaining ?: it.update.quotaLeft,
+                                quotaLimit = q?.limit ?: it.update.quotaLimit,
+                            ),
+                        )
+                    }
+                    UpdateHub.last.value = r
+                } catch (e: Exception) {
+                    // 任何一步抛异常都不能让 busy 永远卡住（以前没有 finally，
+                    // 一次异常之后所有更新按钮就永久灰掉）
+                    android.util.Log.e("KofUpdate", "auto update check failed", e)
+                } finally {
+                    UpdateHub.busy.value = false
                 }
-                // 配额顺带查一次，存下来给设置页显示"还能查几次"
-                val q = withContext(Dispatchers.IO) { UpdateClient.quota(token) }
-                Store.update {
-                    it.copy(
-                        update = it.update.copy(
-                            lastCheck = nowSec,
-                            quotaLeft = q?.remaining ?: it.update.quotaLeft,
-                            quotaLimit = q?.limit ?: it.update.quotaLimit,
-                        ),
-                    )
-                }
-                UpdateHub.last.value = r
-                UpdateHub.busy.value = false
             }
         }
         setContent {
@@ -384,30 +391,36 @@ internal fun UpdateSection(cfg: Config) {
     fun checkNow() = scope.launch {
         UpdateHub.busy.value = true
         setStatus(Loc.t("正在检查…"))
-        val token = Store.current.update.token
-        val r = try {
-            withContext(Dispatchers.IO) { UpdateClient.check(UpdateHub.REPO, current, token) }
+        try {
+            val token = Store.current.update.token
+            val r = try {
+                withContext(Dispatchers.IO) { UpdateClient.check(UpdateHub.REPO, current, token) }
+            } catch (e: Exception) {
+                // 兜底：检查里任何没被接住的异常都不能让 busy 永远卡住
+                android.util.Log.e("KofUpdate", Loc.t("检查更新时出错"), e)
+                setStatus(Loc.p("Update failed: ${e.message}", "更新失败：${e.message}"), true)
+                return@launch
+            }
+            val q = withContext(Dispatchers.IO) { UpdateClient.quota(token) }
+            Store.update {
+                it.copy(
+                    update = it.update.copy(
+                        lastCheck = System.currentTimeMillis() / 1000,
+                        quotaLeft = q?.remaining ?: it.update.quotaLeft,
+                        quotaLimit = q?.limit ?: it.update.quotaLimit,
+                    ),
+                )
+            }
+            UpdateHub.last.value = r
+            res = r
+            setStatus("")
         } catch (e: Exception) {
-            // 兜底：检查里任何没被接住的异常都不能让 busy 永远卡住
-            android.util.Log.e("KofUpdate", Loc.t("检查更新时出错"), e)
-            UpdateHub.busy.value = false
+            // 配额 / 配置写入抛异常也要复位状态，否则按钮永久不可点
+            android.util.Log.e("KofUpdate", "checkNow failed", e)
             setStatus(Loc.p("Update failed: ${e.message}", "更新失败：${e.message}"), true)
-            return@launch
+        } finally {
+            UpdateHub.busy.value = false
         }
-        val q = withContext(Dispatchers.IO) { UpdateClient.quota(token) }
-        Store.update {
-            it.copy(
-                update = it.update.copy(
-                    lastCheck = System.currentTimeMillis() / 1000,
-                    quotaLeft = q?.remaining ?: it.update.quotaLeft,
-                    quotaLimit = q?.limit ?: it.update.quotaLimit,
-                ),
-            )
-        }
-        UpdateHub.last.value = r
-        res = r
-        UpdateHub.busy.value = false
-        setStatus("")
     }
 
     fun download(r: UpdateClient.Result) = scope.launch {

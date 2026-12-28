@@ -110,12 +110,10 @@ pub fn upload(shared: &Shared) -> Result<String, String> {
     //
     // 必须重新读一次当前配置，不能拿上传前的快照写回：网络请求可能跑好几秒，
     // 期间用户改的设置、刚赚到的积分、刚买的解锁都会被这份旧快照覆盖掉。
-    let mut live = shared.config();
-    live.updated_at = c2.updated_at;
-    let _ = cfg::save_quiet(&live);
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = live;
-    }
+    let _ = shared.update_config_quiet(|live| {
+        live.updated_at = c2.updated_at;
+        Ok(())
+    });
 
     // 顺带上传一份**跨设备备份**（.kofbak）。
     //
@@ -171,16 +169,18 @@ pub fn download(shared: &Shared) -> Result<String, String> {
     if let Some(why) = crate::discipline::config_replace_blocked(&c, &remote) {
         return Err(why);
     }
-    // 写盘失败必须上报：内存已经是新配置、磁盘还是旧的，重启后"恢复成功"就白做了。
-    //
+    let n = remote.rules.len();
     // 用 save_quiet：`remote.updated_at` 是**云端**那个时间戳，必须原样落盘。
     // 用 save() 会把它改成本机 now —— 磁盘比云端"新"、内存却还是云端值，
     // 重启后 smart() 判"本机更新"，于是刚下载完又上传一次，把云端时间戳换成本机时钟。
-    cfg::save_quiet(&remote)?;
-    let n = remote.rules.len();
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = remote;
-    }
+    shared.update_config_quiet(move |c| {
+        *c = remote;
+        Ok(())
+    })
+    .map_err(|e| {
+        // 写盘失败必须上报：内存已是新配置、磁盘还是旧的，重启后"恢复成功"就白做了。
+        format!("保存失败：{e}")
+    })?;
     Ok(format!("已从云端恢复 {n} 条自律规则"))
 }
 

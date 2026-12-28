@@ -361,23 +361,23 @@ pub fn stake_now(cfg: &Config) -> Option<Stake> {
 
 /// 押一笔。返回押注记录；余额不足 / 不在时段里 / 这段已经押过都会明确报错。
 pub fn stake_place(shared: &Shared, amount: i64) -> Result<Stake, String> {
-    let mut cfg = shared.config();
-    let Some((seg, _, _)) = seg_now(&cfg) else {
-        return Err("现在不在自律时段里，先开始一段再押".into());
-    };
     let amount = amount.clamp(1, 100);
     let mut st = load_stakes();
-    if st.stakes.iter().any(|x| x.seg == seg && x.settled_at == 0) {
-        return Err("这一段已经押过了".into());
-    }
-    if cfg.points.balance < amount {
-        return Err(format!("积分不够：押 {amount} 分，你现在有 {} 分", cfg.points.balance));
-    }
-    cfg.points.balance -= amount;
-    crate::cfg::save(&cfg)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = cfg;
-    }
+    // 校验 + 扣分在配置写锁里一次完成（以前是"读快照 → 保存 → 写回"，
+    // 期间后台加的积分 / 另一笔押注会被旧快照覆盖回去）。
+    let seg = shared.update_config(|cfg| {
+        let Some((seg, _, _)) = seg_now(cfg) else {
+            return Err("现在不在自律时段里，先开始一段再押".into());
+        };
+        if st.stakes.iter().any(|x| x.seg == seg && x.settled_at == 0) {
+            return Err("这一段已经押过了".into());
+        }
+        if cfg.points.balance < amount {
+            return Err(format!("积分不够：押 {amount} 分，你现在有 {} 分", cfg.points.balance));
+        }
+        cfg.points.balance -= amount;
+        Ok(seg)
+    })?;
     let s = Stake {
         seg,
         amount,

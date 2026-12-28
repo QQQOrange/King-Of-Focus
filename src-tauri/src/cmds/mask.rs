@@ -30,13 +30,11 @@ pub fn mask_start(
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.set_always_on_top(shared.config().settings.always_on_top);
     }
-    let mut c = shared.config();
-    c.settings.mask.target_pid = pid;
-    c.settings.mask.target_title = title;
-    let _ = crate::cfg::save(&c);
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
+    let _ = shared.update_config(|c| {
+        c.settings.mask.target_pid = pid;
+        c.settings.mask.target_title = title;
+        Ok(())
+    });
     Ok(())
 }
 
@@ -116,44 +114,31 @@ pub fn mask_set(
     // 这几个开关以前只改内存里的原子值，从不写配置：改完界面看着是生效的，
     // 重启后透明度 / 跟随 / 屏蔽点击全部回退，而界面上没有任何"未保存"标记。
     // 与 mask_follow_schedule / mask_media_pause 保持同一口径：改了就落盘。
-    let mut c = shared.config();
-    let mut dirty = false;
-    if let Some(o) = opacity {
-        let o = o.min(100);
-        if c.settings.mask.opacity != o {
-            c.settings.mask.opacity = o;
-            dirty = true;
-        }
-    }
-    if let Some(v) = follow {
-        if c.settings.mask.follow != v {
-            c.settings.mask.follow = v;
-            dirty = true;
-        }
-    }
-    if let Some(v) = follow_schedule {
-        if c.settings.mask.follow_schedule != v {
-            c.settings.mask.follow_schedule = v;
-            dirty = true;
-        }
-    }
-    if let Some(b) = block_click {
-        if c.settings.mask.block_click != b {
-            c.settings.mask.block_click = b;
-            dirty = true;
-        }
-    }
-    if let Some(v) = media_pause {
-        if c.settings.mask.media_pause != v {
-            c.settings.mask.media_pause = v;
-            dirty = true;
-        }
-    }
-    if dirty {
-        if let Err(e) = cfg::save(&c) {
+    let changed = opacity.is_some()
+        || follow.is_some()
+        || follow_schedule.is_some()
+        || block_click.is_some()
+        || media_pause.is_some();
+    if changed {
+        if let Err(e) = shared.update_config(|c| {
+            if let Some(o) = opacity {
+                c.settings.mask.opacity = o.min(100);
+            }
+            if let Some(v) = follow {
+                c.settings.mask.follow = v;
+            }
+            if let Some(v) = follow_schedule {
+                c.settings.mask.follow_schedule = v;
+            }
+            if let Some(b) = block_click {
+                c.settings.mask.block_click = b;
+            }
+            if let Some(v) = media_pause {
+                c.settings.mask.media_pause = v;
+            }
+            Ok(())
+        }) {
             crate::mask::mlog(&format!("遮罩设置保存失败：{e}"));
-        } else if let Ok(mut w) = shared.cfg.write() {
-            *w = c;
         }
     }
     Ok(())
@@ -198,13 +183,11 @@ pub fn mask_hotkey(shared: State<'_, Arc<Shared>>, combo: String) -> Result<(), 
         return Err(format!("{trimmed} 已被其他程序占用，换一个组合再试"));
     }
 
-    let mut c = shared.config();
-    c.settings.mask.hotkey = trimmed.clone();
-    c.settings.mask.hotkey_label = trimmed;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
+    shared.update_config(|c| {
+        c.settings.mask.hotkey = trimmed.clone();
+        c.settings.mask.hotkey_label = trimmed;
+        Ok(())
+    })?;
     Ok(())
 }
 
@@ -259,13 +242,11 @@ pub fn mask_follow_schedule(shared: State<'_, Arc<Shared>>, enabled: bool) -> Re
     deny_if_locked(&shared)?;
     let m = &*shared.mask;
     m.auto_follow.store(enabled, Ordering::Relaxed);
-    crate::mask::wake();    let mut c = shared.config();
-    c.settings.mask.follow_schedule = enabled;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
-    Ok(())
+    crate::mask::wake();
+    shared.update_config(|c| {
+        c.settings.mask.follow_schedule = enabled;
+        Ok(())
+    })
 }
 
 
@@ -280,13 +261,10 @@ pub fn mask_media_pause(shared: State<'_, Arc<Shared>>, enabled: bool) -> Result
         crate::media::set_active(false);
     }
     crate::mask::wake();
-    let mut c = shared.config();
-    c.settings.mask.media_pause = enabled;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
-    Ok(())
+    shared.update_config(|c| {
+        c.settings.mask.media_pause = enabled;
+        Ok(())
+    })
 }
 
 

@@ -188,10 +188,14 @@ function condOf(pattern) {
 async function replaceDnr(add) {
   const old = await chrome.declarativeNetRequest.getDynamicRules();
   const removeRuleIds = old.map((x) => x.id);
+  // 先截断再比较：动态规则上限 4000，返回长度必须用截断后的长度。
+  // 以前拿未截断的 add.length 比 ok，add 超过 4000 时永远 false、指纹永远不记，
+  // 于是每 12 秒轮询都会把 4000 条规则重写一遍。
+  const capped = add.slice(0, 4000);
   try {
     await chrome.declarativeNetRequest.updateDynamicRules({
       removeRuleIds,
-      addRules: add.slice(0, 4000),
+      addRules: capped,
     });
     return true;
   } catch (e) {
@@ -200,7 +204,7 @@ async function replaceDnr(add) {
       await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: [] });
     } catch (e2) { /* ignore */ }
     let ok = 0;
-    for (const rule of add.slice(0, 4000)) {
+    for (const rule of capped) {
       try {
         await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [rule] });
         ok++;
@@ -210,7 +214,7 @@ async function replaceDnr(add) {
     }
     // 全部成功才算成功：有一条被拒就返回 false，让调用方不记指纹、下轮重试。
     // 以前是 `ok > 0`，于是"部分规则生效"会被当成同步完成，被拒的那几条永远不再试。
-    return ok === add.length;
+    return ok === capped.length;
   }
 }
 
@@ -303,15 +307,32 @@ function blockUrl(rule, url, extra) {
  *  等 900ms 让通知露个脸再动手，和以前的时序一致。 */
 async function execute(actions, reason) {
   const sum = self.KOFSweep.summarize(actions);
-  let n = 0;
+  const todo = [];
   for (const a of actions) {
     const key = a.tabId + '|' + (a.url || '');
     if (CLOSING.has(key)) continue;
     CLOSING.add(key);
     setTimeout(() => CLOSING.delete(key), 5000);
+    todo.push(a);
+  }
+  if (!todo.length) return 0;
 
-    await post('/api/report', { url: a.url, rule: a.rule });
-    await sleep(NOTIFY_LEAD_MS);
+  // 上报并发发、只等一次 NOTIFY_LEAD_MS。
+  // 以前每个标签串行"等上报返回 + 等 900ms"，30 个标签要 27 秒以上，直接超出
+  // MV3 Service Worker 的空闲回收窗口（约 30 秒）——中途被回收后剩下的标签既没上报
+  // 也没处理；而且要串行走完 30 次，整批也会把 SWEEPING 占死导致新页面漏拦。
+  await Promise.all(
+    todo.map((a) => post('/api/report', { url: a.url, rule: a.rule }).catch(() => false)),
+  );
+  await sleep(NOTIFY_LEAD_MS);
+
+  // 柔和模式要记下原地址供拦截页展示：整批只写一次，避免并发写同一个键互相覆盖
+  const softLast = todo.filter((a) => a.action !== 'closeWindow' && a.action !== 'close');
+  if (softLast.length) {
+    await chrome.storage.local.set({ lastUrl: softLast[softLast.length - 1].url });
+  }
+
+  const results = await Promise.all(todo.map(async (a) => {
     try {
       if (a.action === 'closeWindow') {
         await chrome.windows.remove(a.windowId);
@@ -319,14 +340,15 @@ async function execute(actions, reason) {
         await chrome.tabs.remove(a.tabId);
       } else {
         // 柔和：换成拦截页，标签保留（带 u 参数，页面才能显示原地址）
-        await chrome.storage.local.set({ lastUrl: a.url });
         await chrome.tabs.update(a.tabId, { url: blockUrl(a.rule, a.url, '&sweep=1') });
       }
-      n++;
+      return true;
     } catch (e) {
       /* 标签/窗口已经不在，跳过 */
+      return false;
     }
-  }
+  }));
+  const n = results.filter(Boolean).length;
 
   if (n) {
     lastClosedAt = Date.now();
@@ -752,10 +774,13 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg) return false;
 
   if (msg.type === 'report') {
-    // 拦截页上报：先让主程序弹通知，稍等再把页面/浏览器关掉
+    // 拦截页上报：先让主程序弹通知，稍等再把页面/浏览器关掉。
+    // post 返回 false（主程序离线 / 请求被拒）时不关窗：否则用户只看到窗口凭空消失，
+    // 主程序那边连一条拦截记录都没收到；留着拦截页至少能看到"为什么被拦"。
     const tabId = sender && sender.tab ? sender.tab.id : null;
     const winId = sender && sender.tab ? sender.tab.windowId : null;
-    post('/api/report', { url: msg.url || '', rule: msg.rule || '' }).then(async () => {
+    post('/api/report', { url: msg.url || '', rule: msg.rule || '' }).then(async (ok) => {
+      if (!ok) return;
       if (tabId == null) return;
       const key = 'nav' + tabId;
       if (CLOSING.has(key)) return;

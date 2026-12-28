@@ -105,6 +105,8 @@ fun AppRoot() {
     }
 
     if (showDistract) {
+        // 系统返回键要能退出整页，而不是直接退出应用（手机用户的默认预期）
+        androidx.activity.compose.BackHandler { showDistract = false }
         Surface(color = MaterialTheme.colorScheme.background) {
             DistractScreen(cfg = cfg, onBack = { showDistract = false })
         }
@@ -112,6 +114,7 @@ fun AppRoot() {
     }
 
     if (showReview) {
+        androidx.activity.compose.BackHandler { showReview = false }
         Surface(color = MaterialTheme.colorScheme.background) {
             ReviewScreen(
                 onBack = { showReview = false },
@@ -314,7 +317,7 @@ private fun HomeScreen(cfg: Config) {
     val accOk = KofAccessibility.alive()
     val overlayOk = Settings.canDrawOverlays(ctx)
     val notifOk = notificationsAllowed(ctx)
-    val level = Caps(accOk, false, usageOk, overlayOk).level()
+    val level = Caps(accOk, ShizukuBridge.ready(), usageOk, overlayOk).level()
     // 通知权限的申请入口：只有"第一次开启自律"才有内容可发，那时才该弹
     val askNotify = rememberNotificationRequester()
     // 权限清单的唯一来源（与设置页、docs 同一份）；tick 让"从系统设置回来"后自动刷新
@@ -326,9 +329,10 @@ private fun HomeScreen(cfg: Config) {
     @Suppress("UNUSED_EXPRESSION")
     tick
 
-    // 试用 25 分钟：开始/结束都要立刻反映到页面上
+    // 试用 25 分钟：开始/结束都要立刻反映到页面上。
+    // 注意 key 里要带 now：leftSeconds(now) 依赖当前时间，不带的话每秒重组也不会重算。
     var trialRev by remember { mutableStateOf(0) }
-    val trialLeft = remember(tick, trialRev) {
+    val trialLeft = remember(tick, trialRev, now) {
         com.qqqorange.kingoffocus.data.TrialRunner.leftSeconds(now)
     }
 
@@ -342,8 +346,9 @@ private fun HomeScreen(cfg: Config) {
         com.qqqorange.kingoffocus.core.DistractMath.lastEndedGoal(cfg, goalsToday, now)
     }
 
-    // 总览只要一个总数：两轨相加（细分在「统计」页里看）
-    val todaySecs = remember(tick, cfg.stats.enabled) {
+    // 总览只要一个总数：两轨相加（细分在「统计」页里看）。
+    // 按天 + 分钟粒度刷新：不带 todayKey/分钟的话，停留在这个页面时数字会一直冻住。
+    val todaySecs = remember(tick, cfg.stats.enabled, todayKey, now.minute) {
         StatsMath.total(StatsStore.today(now), null)
     }
 

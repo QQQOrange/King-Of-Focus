@@ -149,6 +149,9 @@ class GuardService : Service() {
         running = true
         super.onCreate()
         Store.init(this)
+        // 把动态解析出的桌面包同步给拦截引擎：非 "launcher" 命名的第三方桌面
+        // （如 com.miui.home）不该被白名单规则误拦成"按 Home 回不到桌面"。
+        runCatching { GuardEngine.registerHomePackages(homePkgs) }
         createChannels()
         // Shizuku 可能已经在跑（比如上次就授权过）：先连上，服务里才有 shell 可用
         ShizukuBridge.connect(this)

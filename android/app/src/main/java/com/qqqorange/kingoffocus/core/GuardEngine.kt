@@ -124,8 +124,17 @@ object GuardEngine {
         "com.qqqorange.kingoffocus",
     )
 
+    /** 由 GuardService 用 PackageManager 动态解析出的桌面包（含非 "launcher" 命名的 ROM 桌面） */
+    @Volatile
+    private var homePkgs: Set<String> = emptySet()
+
+    fun registerHomePackages(pkgs: Set<String>) {
+        if (pkgs.isNotEmpty()) homePkgs = pkgs
+    }
+
     fun isShell(pkg: String): Boolean =
-        pkg in SHELL || pkg.startsWith("com.android.systemui") || pkg.contains("launcher")
+        pkg in SHELL || pkg in homePkgs ||
+            pkg.startsWith("com.android.systemui") || pkg.contains("launcher")
 
     /** 是否已授予"使用情况访问"权限 */
     fun hasUsageAccess(ctx: Context): Boolean {

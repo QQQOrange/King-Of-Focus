@@ -302,12 +302,10 @@ pub fn set_always_on_top(
     shared: State<'_, Arc<Shared>>,
     enabled: bool,
 ) -> Result<(), String> {
-    let mut c = shared.config();
-    c.settings.always_on_top = enabled;
-    crate::cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
+    shared.update_config(|c| {
+        c.settings.always_on_top = enabled;
+        Ok(())
+    })?;
     if let Some(w) = app.get_webview_window("main") {
         w.set_always_on_top(enabled).map_err(|e| e.to_string())?;
         // 从"不置顶"切到"置顶"时，仅设属性不会自己浮上来，得主动抬一次
@@ -339,30 +337,24 @@ pub fn notify_save(
     break_notify: bool,
 ) -> Result<(), String> {
     deny_if_locked(&shared)?;
-    let mut c = shared.config();
-    c.settings.notify.enabled = enabled;
-    c.settings.notify.work_before = work_before.min(120);
-    c.settings.notify.break_before = break_before.min(120);
-    c.settings.notify.break_notify = break_notify;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
-    Ok(())
+    shared.update_config(|c| {
+        c.settings.notify.enabled = enabled;
+        c.settings.notify.work_before = work_before.min(120);
+        c.settings.notify.break_before = break_before.min(120);
+        c.settings.notify.break_notify = break_notify;
+        Ok(())
+    })
 }
 
 
 #[tauri::command]
 pub fn hud_save(shared: State<'_, Arc<Shared>>, enabled: bool, quote_minutes: u32) -> Result<(), String> {
     deny_if_locked(&shared)?;
-    let mut c = shared.config();
-    c.settings.hud.enabled = enabled;
-    c.settings.hud.quote_minutes = quote_minutes.clamp(5, 1440);
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c;
-    }
-    Ok(())
+    shared.update_config(|c| {
+        c.settings.hud.enabled = enabled;
+        c.settings.hud.quote_minutes = quote_minutes.clamp(5, 1440);
+        Ok(())
+    })
 }
 
 

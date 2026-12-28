@@ -2204,9 +2204,14 @@ pub fn start(ctl: std::sync::Arc<MaskCtl>) {
                 }
             };
 
+            // 不透明度直接到位，没有任何淡入
+            let alpha = (opacity * 255.0).round().clamp(0.0, 255.0) as u8;
+
             // 遮罩是瞬开瞬关：没有过渡、没有延时。on 且"有洞口 + 有能抬起来的窗口"
             // 才是全亮，否则整块收起。上一版残留的 progress 状态机已删除。
-            if !can_paint(on, target.is_some(), hole_ok) {
+            // 不透明度为 0 时像素完全透明，同样不该继续留着置顶/抬升状态 ——
+            // 与"不能画"走完全相同的收尾路径，否则抬起的窗口会被永久挂在 topmost。
+            if !can_paint(on, target.is_some(), hole_ok) || alpha == 0 {
                 for o in overlays.iter_mut() {
                     o.hide();
                 }
@@ -2252,14 +2257,6 @@ pub fn start(ctl: std::sync::Arc<MaskCtl>) {
             // 目标矩形（屏幕坐标）。只用于诊断展示，不影响渲染——
             // 遮罩不动，窗口自己浮上去。
             let hole_end = t;
-            // 不透明度直接到位，没有任何淡入
-            let alpha = (opacity * 255.0).round().clamp(0.0, 255.0) as u8;
-            if alpha == 0 {
-                for o in overlays.iter_mut() {
-                    o.hide();
-                }
-                continue;
-            }
 
             // 这一拍只查一次"外壳浮层开没开"：它同时决定
             //   ① 遮罩要不要把任务栏那条带也盖住（paint_cover）

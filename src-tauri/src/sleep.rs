@@ -336,39 +336,42 @@ fn abort_shutdown() {
 /// 价格 = 每分钟单价 × 分钟数（和自律时段那套"每天递增"分开算，
 /// 因为睡眠是"整段的买断"，不是按紧张程度加价）。
 pub fn unlock(shared: &Arc<Shared>, minutes: u32) -> Result<Value, String> {
-    let mut c = shared.config();
-    let s = &c.settings.sleep;
     let now = Local::now().timestamp();
-    if s.active(minute_of_day(), weekday_of_ts(now)).is_none() {
-        return Err("现在不在睡眠时段里，不用解锁".into());
-    }
-    if s.unlock_price <= 0 {
-        return Err("这段睡眠没有开启积分解锁".into());
-    }
-    let mins = if minutes == 0 { s.unlock_min } else { minutes.clamp(5, 240) };
-    let price = s.unlock_price * mins as i64;
-    if c.points.balance < price {
-        return Err(format!(
-            "积分不够：需要 {price} 分，你现在有 {} 分",
-            c.points.balance
-        ));
-    }
-    c.points.balance -= price;
-    // 不涨 unlock_count_today：那个计数是「自律时段解锁」的每天递增价格
-    // （unlock_price 用它算下一次的价格），睡眠解锁和它是两套。
-    // 以前在这里 +1，买一次睡眠解锁会把第二天自律解锁的价格也抬高。
-    let until = Local::now().timestamp() + mins as i64 * 60;
-    c.points.sleep_unlock_until = until;
-    cfg::save(&c)?;
-    if let Ok(mut w) = shared.cfg.write() {
-        *w = c.clone();
-    }
+    // 校验 + 扣分 + 记解锁截止时间在配置写锁里一次完成，避免读快照 → 写回期间
+    // 把后台刚加的积分覆盖掉（非原子写回）。
+    let (price, mins, until, balance) = shared.update_config(|c| {
+        let s = &c.settings.sleep;
+        if s.active(minute_of_day(), weekday_of_ts(now)).is_none() {
+            return Err("现在不在睡眠时段里，不用解锁".into());
+        }
+        if s.unlock_price <= 0 {
+            return Err("这段睡眠没有开启积分解锁".into());
+        }
+        let mins = if minutes == 0 { s.unlock_min } else { minutes.clamp(5, 240) };
+        let price = s.unlock_price * mins as i64;
+        if c.points.balance < price {
+            return Err(format!(
+                "积分不够：需要 {price} 分，你现在有 {} 分",
+                c.points.balance
+            ));
+        }
+        c.points.balance -= price;
+        // 不涨 unlock_count_today：那个计数是「自律时段解锁」的每天递增价格
+        // （unlock_price 用它算下一次的价格），睡眠解锁和它是两套。
+        // 以前在这里 +1，买一次睡眠解锁会把第二天自律解锁的价格也抬高。
+        let until = Local::now().timestamp() + mins as i64 * 60;
+        c.points.sleep_unlock_until = until;
+        Ok((price, mins, until, c.points.balance))
+    })?;
     // 已经排队关机的，赶紧撤回
     abort_shutdown();
     // 解锁窗口结束后要"重新开始一轮倒计时"，而不是接着段起点的旧账算：
     // 这里先把起点挪到现在，主循环在解锁期间每秒也会继续把它推到当下，
     // 于是买断一到点，倒计时是从 0 开始走的满时长。
-    let seg_key = s
+    let seg_key = shared
+        .config()
+        .settings
+        .sleep
         .active(minute_of_day(), weekday_of_ts(until))
         .as_ref()
         .map(|w| window_start_of(w, until))
@@ -381,7 +384,7 @@ pub fn unlock(shared: &Arc<Shared>, minutes: u32) -> Result<Value, String> {
     Ok(json!({
         "ok": true,
         "spent": price,
-        "balance": c.points.balance,
+        "balance": balance,
         "until": until,
         "minutes": mins,
     }))
