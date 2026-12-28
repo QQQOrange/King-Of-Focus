@@ -311,7 +311,7 @@ private fun DistractOverlay(kind: String) {
                 color = Color.White.copy(alpha = if (goal.isBlank()) 0.06f else 0.10f),
             ) {
                 Text(
-                    if (goal.isBlank()) Loc.t("＋ 写这一段的目标") else "目标：$goal",
+                    if (goal.isBlank()) Loc.t("＋ 写这一段的目标") else Loc.p("Goal: $goal", "目标：$goal"),
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     fontSize = 12.sp,
                     color = if (goal.isBlank()) Color(0xFFB9C0CC) else Color(0xFFEDEFF5),
@@ -775,7 +775,7 @@ private fun WhitelistEntry(count: Int, onClick: () -> Unit) {
         Text(Loc.t(Loc.p("Whitelisted apps", "白名单应用")), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         Text(
-            if (enabled) "$count 个 ›" else Loc.t("暂无"),
+            if (enabled) Loc.p("$count ›", "$count 个 ›") else Loc.t("暂无"),
             fontSize = 12.sp,
             color = if (enabled) Color(0xFF7FB4FF) else Color(0xFF5A6472),
         )

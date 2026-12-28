@@ -1,5 +1,7 @@
 package com.qqqorange.kingoffocus.data
 
+import com.qqqorange.kingoffocus.ui.Loc
+
 /**
  * 时段编辑的规则（纯函数，可单测）。
  *
@@ -81,6 +83,8 @@ object ScheduleRules {
         }
 
     /** 界面上那句提示：为什么这一列点不动 */
-    fun lockReason(dayName: String): String =
-        "$dayName 已经过去了，这一列不能再改（下周一自动解锁）"
+fun lockReason(dayName: String): String = Loc.p(
+    "$dayName has passed — this column can no longer be edited (unlocks next Monday)",
+    "$dayName 已经过去了，这一列不能再改（下周一自动解锁）",
+)
 }

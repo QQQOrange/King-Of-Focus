@@ -108,7 +108,8 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                     }
                 }) { Text("‹", fontSize = 16.sp) }
                 Text(
-                    if (view == "month") Loc.p("${month.take(4)}-${month.substring(5)}", "${month.take(4)} 年 ${month.substring(5).toInt()} 月") else "${day} 那周",
+                    if (view == "month") Loc.p("${month.take(4)}-${month.substring(5)}", "${month.take(4)} 年 ${month.substring(5).toInt()} 月")
+                    else Loc.p("Week of $day", "${day} 那周"),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
@@ -382,7 +383,8 @@ private fun ItemRow(it: DistractItem) {
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                "${hhmm(it.at)} 写入" + (if (it.segLabel.isBlank()) Loc.t(" · 不在自律时段内") else " · 时段 ${it.segLabel}"),
+                Loc.p("saved at ${hhmm(it.at)}", "${hhmm(it.at)} 写入") +
+                    (if (it.segLabel.isBlank()) Loc.t(" · 不在自律时段内") else Loc.p(" · block ${it.segLabel}", " · 时段 ${it.segLabel}")),
                 fontSize = 10.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

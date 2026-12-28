@@ -315,8 +315,12 @@ fun SettingsScreen(
                     when {
                         cfg.lock.endNotice == "none" -> Loc.t("到点结束时不提醒，遮罩自己消失。")
                         cfg.lock.endNotice == "notify" -> Loc.t("结束时发一条通知（最稳，任何机型都能到）。")
-                        !canDialog -> "选的是「${if (cfg.lock.endNotice == "both") Loc.t("两者") else Loc.t("弹窗")}」，" +
-                            Loc.t("但现在拿不到「悬浮窗」或 Shizuku，弹不出来——已降级成通知。去总览页授予后才会真弹。")
+                        !canDialog -> Loc.p(
+                            "You picked “${if (cfg.lock.endNotice == "both") "Both" else "Popup"}”, " +
+                                "but Overlay or Shizuku is unavailable right now, so it can't show — downgraded to a notification. Grant it on Overview to get the popup.",
+                            "选的是「${if (cfg.lock.endNotice == "both") Loc.t("两者") else Loc.t("弹窗")}」，" +
+                                Loc.t("但现在拿不到「悬浮窗」或 Shizuku，弹不出来——已降级成通知。去总览页授予后才会真弹。"),
+                        )
                         else -> Loc.t("结束时盖一页「锁机结束」，10 秒后自己退场，点一下就关。")
                     },
                     fontSize = 10.5.sp,
@@ -348,11 +352,18 @@ fun SettingsScreen(
                                 if (step >= 2 && blocker != null) {
                                     Spacer(Modifier.height(8.dp))
                                     Text(
-                                        "注意：现在缺「${when (blocker) {
-                                            StrictBlocker.NO_FOREGROUND -> Loc.t("使用情况访问 / 无障碍")
-                                            StrictBlocker.NO_MASK -> Loc.t("悬浮窗或 Shizuku")
-                                            StrictBlocker.NO_APP_CONTROL -> "Shizuku"
-                                        }}」，强制模式会打折：这仍然拦得住你，但拦不干净。",
+                                        Loc.p(
+                                            "Note: “${when (blocker) {
+                                                StrictBlocker.NO_FOREGROUND -> "Usage access / Accessibility"
+                                                StrictBlocker.NO_MASK -> "Overlay or Shizuku"
+                                                StrictBlocker.NO_APP_CONTROL -> "Shizuku"
+                                            }}” is missing, so strict mode is weakened: it can still stop you, but not completely.",
+                                            "注意：现在缺「${when (blocker) {
+                                                StrictBlocker.NO_FOREGROUND -> Loc.t("使用情况访问 / 无障碍")
+                                                StrictBlocker.NO_MASK -> Loc.t("悬浮窗或 Shizuku")
+                                                StrictBlocker.NO_APP_CONTROL -> "Shizuku"
+                                            }}」，强制模式会打折：这仍然拦得住你，但拦不干净。",
+                                        ),
                                         fontSize = 11.sp,
                                         lineHeight = 16.sp,
                                         color = MaterialTheme.colorScheme.error,
@@ -621,7 +632,7 @@ fun SettingsScreen(
         Panel {
             InfoRow(Loc.t("版本"), "Android ${appVersion(ctx)}")
             // 累计获得：桌面端一直有这一栏，手机端 0.7.0 起也记账了
-            InfoRow(Loc.t("累计获得"), "${cfg.totalEarned} 分（余额 ${cfg.points}）")
+            InfoRow(Loc.t("累计获得"), Loc.p("${cfg.totalEarned} pts (balance ${cfg.points})", "${cfg.totalEarned} 分（余额 ${cfg.points}）"))
             InfoRow(Loc.t("平台标识"), "android")
             Text(
                 Loc.t("桌面版的「结束进程 / 关机 / 全局热键 / 网页拦截」在 Android 上不可实现，")
@@ -773,7 +784,7 @@ private fun CloudSection(cfg: Config) {
             is CloudSync.Outcome.Ok -> {
                 entries = r.entries
                 loaded = true
-                status = if (r.entries.isEmpty()) Loc.t("云端还没有备份") else "云端 ${r.entries.size} 份备份"
+                status = if (r.entries.isEmpty()) Loc.t("云端还没有备份") else Loc.p("${r.entries.size} backups in the cloud", "云端 ${r.entries.size} 份备份")
             }
         }
         busy = false

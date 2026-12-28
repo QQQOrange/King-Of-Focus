@@ -551,10 +551,10 @@ object Slots {
         val m = total.coerceAtLeast(0)
         // 以前这里写死中文：英文系统上「时段」页写着 "3 小时 20 分"，
         // 而同一个数字在锁机页是英文 —— 一个数、两种语言。
-        return if (Loc.isEn) {
-            if (m < 60) "$m min" else "${m / 60} h" + if (m % 60 == 0) "" else " ${m % 60} min"
+        return if (m < 60) {
+            Loc.p("$m min", "$m 分钟")
         } else {
-            if (m < 60) "$m 分钟" else "${m / 60} 小时" + if (m % 60 == 0) "" else " ${m % 60} 分"
+            Loc.p("${m / 60} h", "${m / 60} 小时") + if (m % 60 == 0) "" else " " + Loc.p("${m % 60} min", "${m % 60} 分")
         }
     }
 }

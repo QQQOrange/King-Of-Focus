@@ -5,11 +5,14 @@ import java.util.Locale
 /**
  * Android 界面的中英切换。
  *
- * ## 现状（0.7.x）
+ * ## 现状（1.3.0）
  *
- * 零中文残留：Kaomoji/Compose 里所有中文界面串都通过 `Loc.t("…")` / `Loc.p(en, zh)` 取，
- * `LocCoverageTest` 守着"英文模式下不允许出现中文"（基线 48 条为已知例外，只减不增）。
+ * 零中文残留：Compose 里所有中文界面串都通过 `Loc.t("…")` / `Loc.p(en, zh)` 取，
+ * `tools/check_android_i18n.js` 的基线已经调到 **0**（只减不增，新增一处就红），
+ * `LocCoverageTest` 加一道"每个 `Loc.t` 都有英文"的闸。
  * 新增文案照旧：中文直接写，英文补进 `EN`，带插值的用 `Loc.p`。
+ * 唯一故意不在 Loc 里的中文是 `KofAccessibility.BLOCK_TITLES`（比对系统设置页标题用，
+ * 用 \u 转义写，见该文件注释）。
  */
 object Loc {
     @Volatile
@@ -745,7 +748,6 @@ object Loc {
         " · 松手就放到这个位置" to " · release to drop it here",
         "自律时段网格，今天已选 " to "Discipline grid, selected today: ",
         "；编辑请逐格点击，或用长按拖动" to "; edit by tapping cells or press-and-drag",
-        "撞到相邻块就停在它的边界上，不会吞掉它）。直接上下滑只滚动，不改数据；" to "it stops at the neighbour's edge instead of swallowing it). Plain swipes only scroll, they never change data;",
         "灰色的星期已经过去。" to "Grey weekdays are already past.",
         "今天全选" to "Select all today",
         "今天清空" to "Clear today",
@@ -769,7 +771,6 @@ object Loc {
         "。原有计划照常生效，只是不能再改。" to ". The existing plan still applies, it just cannot be edited.",
         "全选" to "Select all",
         "清空这一天" to "Clear this day",
-        " 计划会全部移除，这一步不能撤销。" to " — the whole plan is removed and this cannot be undone.",
         "套用到已选时段？" to "Apply to the selected blocks?",
         "套用" to "Apply",
         "锁机提醒" to "Lock reminders",
@@ -793,7 +794,6 @@ object Loc {
         "阶段提醒与每日汇总恢复默认。" to "Stage reminders and the daily summary return to defaults.",
         "提醒间隔、上限与自动遮罩恢复默认。" to "Reminder interval, cap and auto-mask return to defaults.",
         "所有设置、规则、时段和积分回到默认值；统计数据与备份文件不动。" to "All settings, rules, hours and points go back to defaults; stats and backups are kept.",
-        "方案" to "Plan",
         "允许的应用" to "Allowed apps",
         "这段时间在自律中，这个应用不在允许范围内。" to "A discipline block is active and this app is not on the allowed list.",
         "不在自律时段内" to "Outside discipline hours",

@@ -62,7 +62,22 @@ import java.time.LocalDateTime
  */
 class GuardService : Service() {
 
-    private val handler = Handler(Looper.getMainLooper())
+    /**
+     * 每秒一拍的循环跑在**专用后台线程**（HandlerThread）里，不再占主线程。
+     *
+     * 以前 handler 绑的是 `Looper.getMainLooper()`：tick 里 `Store.update`（写盘 + fsync）、
+     * `StatsStore.flush/prune`、`LedgerStore.record`、`StakeStore.settleDue` 全在主线程上，
+     * 存储一慢就会和界面抢主线程——轻则掉帧，重则被系统判 ANR。
+     *
+     * 整个状态机是单线程的：状态字段（prevLocked / lastLeft / …）只在这个线程里读写，
+     * 不存在锁；它调用的 Store / StatsStore / DistractStore / StakeStore / LedgerStore
+     * 都自带 `@Synchronized`，与主线程上的界面写盘互不干扰。
+     */
+    private val tickThread = android.os.HandlerThread("kof-guard-tick").apply { start() }
+    private val handler = Handler(tickThread.looper)
+
+    /** 少数需要回到主线程的动作（直接 startActivity 兜底），与 tick 线程分开 */
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     /**
      * Shizuku 的 exec 是阻塞的 Binder 调用，绝不能放在这个每秒一拍的循环里。
@@ -171,6 +186,8 @@ class GuardService : Service() {
         running = false
         started = false
         handler.removeCallbacksAndMessages(null)
+        // 退出线程：tick 循环与它排的延迟任务（260ms 后的 showLock 等）一起收掉
+        tickThread.quitSafely()
         StatsStore.flush()
         super.onDestroy()
     }
@@ -555,11 +572,11 @@ class GuardService : Service() {
                     comp,
                     "--es ${LockActivity.EXTRA_KIND} ${LockActivity.KIND_END}",
                 )
-                if (!ok) handler.post { runCatching { startActivity(intent) } }
+                if (!ok) mainHandler.post { runCatching { startActivity(intent) } }
             }
             return
         }
-        runCatching { startActivity(intent) }
+        mainHandler.post { runCatching { startActivity(intent) } }
     }
 
     /** 阶段提醒：每个阶段只响一次，剩余时间跳大即视为进入新阶段 */
@@ -805,7 +822,10 @@ class GuardService : Service() {
             }
             alert(Loc.p("“$label” is not available now", "「$label」现在不能用"), Loc.t("它不在白名单里，已经把它关掉并回到桌面。"))
         } else {
-            alert("「$label」现在不能用", Loc.p("Matched rule “${rule.name}”. Back to home — do something else.", "命中规则「${rule.name}」。已回到桌面，做点别的。"))
+            alert(
+                Loc.p("“$label” is not available now", "「$label」现在不能用"),
+                Loc.p("Matched rule “${rule.name}”. Back to home — do something else.", "命中规则「${rule.name}」。已回到桌面，做点别的。"),
+            )
         }
         // 账本：只记**真的动手拦了**的这一处；"扫到但放过"不记，否则次数虚高
         LedgerStore.record("app", pkg, label, rule.name)
@@ -936,12 +956,14 @@ class GuardService : Service() {
         if (KofAccessibility.goHome()) return
         val caps = caps()
         if (caps.overlay) {
-            runCatching {
-                startActivity(
-                    Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+            mainHandler.post {
+                runCatching {
+                    startActivity(
+                        Intent(Intent.ACTION_MAIN)
+                            .addCategory(Intent.CATEGORY_HOME)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
             }
             return
         }
@@ -985,12 +1007,12 @@ class GuardService : Service() {
                 val args = "--es ${LockActivity.EXTRA_KIND} $kind" +
                     if (rule.isEmpty()) "" else " --es ${LockActivity.EXTRA_RULE} $rule"
                 if (!ShizukuBridge.startActivity(comp, args)) {
-                    handler.post { runCatching { startActivity(intent) } }
+                    mainHandler.post { runCatching { startActivity(intent) } }
                 }
             }
             return
         }
-        runCatching { startActivity(intent) }
+        mainHandler.post { runCatching { startActivity(intent) } }
     }
 
     /**

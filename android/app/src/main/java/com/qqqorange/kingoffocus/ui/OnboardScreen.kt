@@ -73,8 +73,10 @@ fun OnboardScreen(cfg: Config, onExit: () -> Unit) {
 
     // 星期几的名字也要跟着语言：英文系统上不能出现"一 二 三"
     val nameOf = { i: Int ->
-        if (Loc.isEn) listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")[i]
-        else listOf("一", "二", "三", "四", "五", "六", "日")[i]
+        listOf(
+            Loc.p("Mon", "一"), Loc.p("Tue", "二"), Loc.p("Wed", "三"), Loc.p("Thu", "四"),
+            Loc.p("Fri", "五"), Loc.p("Sat", "六"), Loc.p("Sun", "日"),
+        )[i]
     }
     val daysText = when (days.sorted().joinToString(",")) {
         "0,1,2,3,4" -> Loc.p("Weekdays", "工作日")

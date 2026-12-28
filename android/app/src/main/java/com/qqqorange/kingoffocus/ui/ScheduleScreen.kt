@@ -74,7 +74,6 @@ private val AXIS_W = 42.dp
 private const val MAX_PLANS = 12
 
 /** 网格可视区高度：约 9 小时，其余靠滚动 */
-private val GRID_H = 420.dp
 
 /**
  * 自律时段：多套方案 + 十分钟/十五分钟刻度 + 拖滑多选。
@@ -130,7 +129,10 @@ fun ScheduleScreen(cfg: Config) {
         if (draftState.value != cfg.days) draftState.value = cfg.days
     }
 
-    val vScroll = rememberScrollState()
+    // 整个页面只有这一层滚动：网格按 24 小时全高铺开，跟着页面一起滚。
+    // （以前网格外面还套了一个 420dp 的小滚动框，手指落在框里滚框、落在框外滚页，
+    //   而且嵌套滚动在部分机型上会互相吞掉手势——现在全部走页面这一层。）
+    val pageScroll = rememberScrollState()
     // 「绑定规则」和「刻度」默认收起。
     //
     // 这两块加起来在 360dp 上占 486px，而它们一年改不了两次 —— 代价是网格被推到
@@ -346,8 +348,8 @@ fun ScheduleScreen(cfg: Config) {
     LaunchedEffect(step) {
         val target = (6 * hourPx).toInt()
         // 等第一次布局完成——maxValue 还是 0 时 scrollTo 会被夹回顶部
-        snapshotFlow { vScroll.maxValue }.first { it > 0 }
-        vScroll.scrollTo(target.coerceIn(0, vScroll.maxValue))
+        snapshotFlow { pageScroll.maxValue }.first { it > 0 }
+        pageScroll.scrollTo(target.coerceIn(0, pageScroll.maxValue))
     }
 
     val nowMinute = LocalDateTime.now().let { it.hour * 60 + it.minute }
@@ -359,7 +361,7 @@ fun ScheduleScreen(cfg: Config) {
     Column(
         Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(pageScroll)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -439,7 +441,7 @@ fun ScheduleScreen(cfg: Config) {
                     }
                 },
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-            ) { Text(if (plans.size >= MAX_PLANS) "最多 $MAX_PLANS 套" else Loc.t("+ 新建"), fontSize = 12.sp) }
+            ) { Text(if (plans.size >= MAX_PLANS) Loc.p("Up to $MAX_PLANS plans", "最多 $MAX_PLANS 套") else Loc.t("+ 新建"), fontSize = 12.sp) }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -467,7 +469,7 @@ fun ScheduleScreen(cfg: Config) {
                 },
             ) {
                 Text(
-                    if (plans.size >= MAX_PLANS) "最多 $MAX_PLANS 套" else Loc.t("复制这套"),
+                    if (plans.size >= MAX_PLANS) Loc.p("Up to $MAX_PLANS plans", "最多 $MAX_PLANS 套") else Loc.t("复制这套"),
                     fontSize = 12.sp,
                 )
             }
@@ -656,8 +658,9 @@ fun ScheduleScreen(cfg: Config) {
                 )
             }
 
-            Box(Modifier.fillMaxWidth().height(GRID_H)) {
-                Row(Modifier.fillMaxWidth().verticalScroll(vScroll)) {
+            // 不再套固定高度的小滚动框：时间轴与画布按 24 小时全高铺开，
+            // 滚动交给外层页面（单层滚动，手势不用再猜滚哪一层）
+            Row(Modifier.fillMaxWidth()) {
                     // 时间轴（纵轴）：自己不吃手势，在这里滑就是滚动
                     Column(Modifier.width(AXIS_W)) {
                         for (h in 0 until 24) {
@@ -961,13 +964,17 @@ fun ScheduleScreen(cfg: Config) {
                         }
                     }
                 }
-            }
 
             Spacer(Modifier.height(8.dp))
             Text(
-                Loc.p("One cell = $step min. Selected today: ", "一格 = $step 分钟。今天已选 ") + Slots.fmtMinutes(selectedToday) + "；" +
-                    "长按色块中间可以整块平移，按在块的头/尾那一格拉上下边界（吸附到 $step 分钟，" +
-                    Loc.t("撞到相邻块就停在它的边界上，不会吞掉它）。直接上下滑只滚动，不改数据；") +
+                Loc.p("One cell = $step min. Selected today: ", "一格 = $step 分钟。今天已选 ") + Slots.fmtMinutes(selectedToday) +
+                    Loc.p(
+                        "; long-press the middle of a block to move it whole, or the head/tail cell to drag a boundary " +
+                            "(snaps to $step min; it stops at a neighbouring block instead of swallowing it). " +
+                            "Swipe up/down to scroll only, data is untouched. ",
+                        "；长按色块中间可以整块平移，按在块的头/尾那一格拉上下边界（吸附到 $step 分钟，" +
+                            "撞到相邻块就停在它的边界上，不会吞掉它）。直接上下滑只滚动，不改数据；",
+                    ) +
                     Loc.t("灰色的星期已经过去。"),
                 fontSize = 10.5.sp,
                 lineHeight = 15.sp,
@@ -1061,28 +1068,25 @@ fun ScheduleScreen(cfg: Config) {
 
     val target = renameTarget
     if (target != null) {
-        AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text(Loc.t("方案名称")) },
-            text = {
-                OutlinedTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
+        // 改名是表单，走底部抽屉（键盘弹起时整块跟着上移）
+        AppSheet(title = Loc.t("方案名称"), onDismiss = { renameTarget = null }) { close ->
+            OutlinedTextField(
+                value = renameText,
+                onValueChange = { renameText = it },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetButton(Loc.t("取消"), primary = false, modifier = Modifier.weight(1f)) { close() }
+                SheetButton(Loc.t("保存"), modifier = Modifier.weight(1f)) {
                     val name = renameText.trim().ifBlank { Loc.t("未命名") }
                     Store.update { c ->
                         c.copy(plans = c.plans.map { if (it.id == target.id) it.copy(name = name) else it })
                     }
-                    renameTarget = null
-                }) { Text(Loc.t("保存")) }
-            },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(Loc.t("取消")) } },
-        )
+                    close()
+                }
+            }
+        }
     }
 
     // —— 每天的操作：点表头打开（全选 / 清空 / 说明为什么锁着） ——
@@ -1090,47 +1094,43 @@ fun ScheduleScreen(cfg: Config) {
     if (act != null) {
         val name = Loc.t("周") + DAY_NAMES[act]
         val mins = Slots.dayMinutes(draft.getOrNull(act).orEmpty())
-        AlertDialog(
-            onDismissRequest = { dayAction = null },
-            title = { Text(name) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(Loc.t("已选 ") + Slots.fmtMinutes(mins), fontSize = 13.sp)
-                    if (!editable[act]) {
-                        Text(
-                            ScheduleRules.lockReason(name) + Loc.t("。原有计划照常生效，只是不能再改。"),
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        AppSheet(title = name, onDismiss = { dayAction = null }) { close ->
+            Text(Loc.t("已选 ") + Slots.fmtMinutes(mins), fontSize = 13.sp)
+            if (!editable[act]) {
+                Text(
+                    ScheduleRules.lockReason(name) + Loc.t("。原有计划照常生效，只是不能再改。"),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                SheetButton(Loc.t("关闭"), primary = false) { close() }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SheetButton(
+                        Loc.t("全选"),
+                        primary = false,
+                        enabled = !frozen,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        val rows = draftState.value.toMutableList()
+                        rows[act] = ScheduleRules.paintAll(
+                            act, todayIdx, rows[act], true, cfg.defWork, cfg.defBrk,
                         )
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                enabled = !frozen,
-                                onClick = {
-                                    val rows = draftState.value.toMutableList()
-                                    rows[act] = ScheduleRules.paintAll(
-                                        act, todayIdx, rows[act], true, cfg.defWork, cfg.defBrk,
-                                    )
-                                    draftState.value = rows
-                                    commit()
-                                    dayAction = null
-                                },
-                            ) { Text(Loc.t("全选"), fontSize = 12.sp) }
-                            OutlinedButton(
-                                enabled = !frozen,
-                                onClick = {
-                                    dayAction = null
-                                    clearAsk = act
-                                },
-                            ) {
-                                Text(Loc.t("清空这一天"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-                            }
-                        }
+                        draftState.value = rows
+                        commit()
+                        close()
+                    }
+                    SheetButton(
+                        Loc.t("清空这一天"),
+                        enabled = !frozen,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        close()
+                        clearAsk = act
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { dayAction = null }) { Text(Loc.t("关闭")) } },
-        )
+            }
+        }
     }
 
     // —— 二次确认：清空一整天的计划不是能撤销的操作 ——
@@ -1143,7 +1143,10 @@ fun ScheduleScreen(cfg: Config) {
             title = { Text(Loc.p("Clear $name?", "清空$name？")) },
             text = {
                 Text(
-                    "$name 现在的 " + Slots.fmtMinutes(mins) + Loc.t(" 计划会全部移除，这一步不能撤销。"),
+                    Loc.p(
+                        "$name currently has " + Slots.fmtMinutes(mins) + " planned; it will all be removed. This cannot be undone.",
+                        "$name 现在的 " + Slots.fmtMinutes(mins) + " 计划会全部移除，这一步不能撤销。",
+                    ),
                     fontSize = 13.sp,
                 )
             },
@@ -1168,20 +1171,22 @@ fun ScheduleScreen(cfg: Config) {
     }
 
     // —— 二次确认：把通用时长套到这套方案里所有已选中的小时 ——
+    // 这一步会改到已有排班，用抽屉 + 两段式按钮（取消/套用），和破坏性确认（清空）的 AlertDialog 区分开
     if (applyAsk) {
         val onHours = draft.flatten().count { it.on }
-        AlertDialog(
-            onDismissRequest = { applyAsk = false },
-            title = { Text(Loc.t("套用到已选时段？")) },
-            text = {
-                Text(
+        AppSheet(title = Loc.t("套用到已选时段？"), onDismiss = { applyAsk = false }) { close ->
+            Text(
+                Loc.p(
+                    "All $onHours selected hours in this plan become focus ${cfg.defWork} min / break ${cfg.defBrk} min; " +
+                        "any hand-tuned durations are overwritten.",
                     "这套方案里已选中的 $onHours 个小时会全部改成 专注 ${cfg.defWork} 分 / " +
-                        Loc.p("break ${cfg.defBrk} min; any hand-tuned durations are overwritten.", "休息 ${cfg.defBrk} 分，各自原来手调过的时长会被覆盖。"),
-                    fontSize = 13.sp,
-                )
-            },
-            confirmButton = {
-                Button(onClick = {
+                        "休息 ${cfg.defBrk} 分，各自原来手调过的时长会被覆盖。",
+                ),
+                fontSize = 13.sp,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SheetButton(Loc.t("取消"), primary = false, modifier = Modifier.weight(1f)) { close() }
+                SheetButton(Loc.t("套用"), modifier = Modifier.weight(1f)) {
                     val rows = draftState.value.toMutableList()
                     for (d in rows.indices) {
                         rows[d] = ScheduleRules.retime(
@@ -1191,11 +1196,10 @@ fun ScheduleScreen(cfg: Config) {
                     }
                     draftState.value = rows
                     commit()
-                    applyAsk = false
-                }) { Text(Loc.t("套用")) }
-            },
-            dismissButton = { TextButton(onClick = { applyAsk = false }) { Text(Loc.t("取消")) } },
-        )
+                    close()
+                }
+            }
+        }
     }
 }
 

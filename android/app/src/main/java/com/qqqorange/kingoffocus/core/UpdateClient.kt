@@ -179,7 +179,7 @@ object UpdateClient {
             is Updater.Outcome.NoUpdate -> Result(
                 ok = true, hasUpdate = false, current = current, latest = out.latest,
                 notes = notes, url = null, file = "", size = 0, sha256 = "",
-                code = "", message = "已经是最新版本。", source = "manifest",
+                code = "", message = Loc.p("Already up to date.", "已经是最新版本。"), source = "manifest",
             )
             is Updater.Outcome.Rejected -> fail(current, out.code, out.message)
         }

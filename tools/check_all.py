@@ -1,9 +1,10 @@
 #!/usr/bin/env python
 """一条命令跑完全部门禁。
 
-为什么需要它：这个项目有 8 道自检（前端 harness、i18n 覆盖率、前后端接线、
-规则匹配、更新清单、跨设备格式、Rust 单测、Android 单测），分散在几个语言里。
-发布前靠人挨个记着跑——漏一道就是一次"线上才发现"。
+为什么需要它：这个项目的自检分散在几种语言里（桌面端 Rust 单测、前端 harness、
+i18n 覆盖、前后端接线、模块依赖、规则匹配、更新清单、跨设备格式、WebDAV 地址、
+扩展 E2E，再加上 Android 文案闸与 Android 单测）。发布前靠人挨个记着跑——
+漏一道就是一次"线上才发现"。
 
 用法：
     python tools/check_all.py              # 只跑桌面端（默认）
@@ -68,7 +69,7 @@ def gates(android: bool) -> list[tuple[str, list[str], str, str]]:
         ("国际化覆盖", node_tool("check_i18n.js"), ROOT, "可见中文是否都有英文"),
         ("前后端接线", node_tool("check_wiring.js"), ROOT, "命令/参数/data-act 三者对齐"),
         ("模块依赖", py_tool("check_modules.py"), ROOT, "Rust 模块之间不许有环"),
-        ("Android 文案", node_tool("check_android_i18n.js"), ROOT, "硬编码中文只减不增"),
+        ("Android 文案", node_tool("check_android_i18n.js"), ROOT, "硬编码中文为零（只减不增）"),
         ("规则匹配", node_tool("test_matcher.js"), ROOT, "域名/进程名匹配语义"),
         ("更新清单", node_tool("test_update.js"), ROOT, "版本比较与清单解析"),
         ("跨设备格式", node_tool("check_portable.js"), ROOT, "备份格式两端一致"),

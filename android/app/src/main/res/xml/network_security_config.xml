@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!--
+        1.3.0 起默认拒绝明文（替代 AndroidManifest 里整包 usesCleartextTraffic="true"）。
+
+        - 更新检查（UpdateClient）走 https://api.github.com 与 GitHub Release 的 https 资产地址，
+          不受影响；
+        - 云同步 WebDAV（HttpRaw.kt）走的是自写的原始 Socket / SSLSocket，
+          系统这张表只管 HttpURLConnection / OkHttp 这类平台栈，管不到原始 socket，
+          所以局域网 NAS 的 http:// 地址照样能连；
+        - 唯一的边界：更新通道里的自定义镜像如果填 http:// 会被系统拒绝，必须用 https://。
+    -->
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

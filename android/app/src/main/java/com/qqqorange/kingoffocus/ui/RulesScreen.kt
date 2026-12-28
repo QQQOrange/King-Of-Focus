@@ -296,92 +296,88 @@ private fun RuleDialog(
     var name by remember { mutableStateOf(rule.name) }
     var mode by remember { mutableStateOf(rule.mode) }
     var hard by remember { mutableStateOf(rule.hard) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Loc.t("编辑规则")) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text(Loc.t("名称")) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                // 模式：三选一。用三个横排按钮而不是"点一下循环"——
-                // 循环切到第三态时，用户不知道自己按了几次。
-                Column {
-                    Text(Loc.t("模式"), fontSize = 13.sp)
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            "blacklist" to Loc.t("黑名单"),
-                            "whitelist" to Loc.t("白名单"),
-                            "both" to Loc.t("两者"),
-                        ).forEach { (k, label) ->
-                            OutlinedButton(
-                                onClick = { mode = k },
-                                modifier = Modifier.weight(1f),
-                                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                                    contentColor = if (mode == k) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                ),
-                            ) { Text(if (mode == k) "● $label" else label, fontSize = 11.5.sp) }
-                        }
-                    }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        when (mode) {
-                            "whitelist" -> Loc.t("只允许名单内的应用，其余一律拦。")
-                            "both" -> Loc.t("允许名单放行、禁止名单拦截；两边都写了同一个应用时**以禁止为准**。")
-                            else -> Loc.t("只拦名单内的应用，其余照常使用。")
-                        },
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(Loc.t("固化"), fontSize = 13.sp)
-                        Text(
-                            Loc.t("生效期间不允许关闭自律、不允许改设置"),
-                            fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = hard, onCheckedChange = { hard = it })
-                }
-                OutlinedButton(
-                    onClick = { onPickApps("allow") },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(
-                        if (mode == "whitelist") Loc.p("Choose allowed apps (${rule.packages.size})", "选择允许的应用（${rule.packages.size} 个）")
-                        else Loc.p("Choose the list (${rule.packages.size})", "选择名单（${rule.packages.size} 个）"),
-                        fontSize = 12.sp,
-                    )
-                }
-                if (mode == "both") {
+    // 编辑规则是表单（输入框 + 三选一 + 开关 + 选应用）→ 底部抽屉，键盘弹起时跟着上移
+    AppSheet(title = Loc.t("编辑规则"), onDismiss = onDismiss) { close ->
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(Loc.t("名称")) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        // 模式：三选一。用三个横排按钮而不是"点一下循环"——
+        // 循环切到第三态时，用户不知道自己按了几次。
+        Column {
+            Text(Loc.t("模式"), fontSize = 13.sp)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    "blacklist" to Loc.t("黑名单"),
+                    "whitelist" to Loc.t("白名单"),
+                    "both" to Loc.t("两者"),
+                ).forEach { (k, label) ->
                     OutlinedButton(
-                        onClick = { onPickApps("deny") },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { mode = k },
+                        modifier = Modifier.weight(1f),
                         colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
+                            contentColor = if (mode == k) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
                         ),
-                    ) {
-                        Text(Loc.p("Choose denied apps (${rule.deny.size})", "选择禁止的应用（${rule.deny.size} 个）"), fontSize = 12.sp)
-                    }
+                    ) { Text(if (mode == k) "● $label" else label, fontSize = 11.5.sp) }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                when (mode) {
+                    "whitelist" -> Loc.t("只允许名单内的应用，其余一律拦。")
+                    "both" -> Loc.t("允许名单放行、禁止名单拦截；两边都写了同一个应用时**以禁止为准**。")
+                    else -> Loc.t("只拦名单内的应用，其余照常使用。")
+                },
+                fontSize = 10.5.sp,
+                lineHeight = 15.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(Loc.t("固化"), fontSize = 13.sp)
+                Text(
+                    Loc.t("生效期间不允许关闭自律、不允许改设置"),
+                    fontSize = 10.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = hard, onCheckedChange = { hard = it })
+        }
+        OutlinedButton(
+            onClick = { onPickApps("allow") },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                if (mode == "whitelist") Loc.p("Choose allowed apps (${rule.packages.size})", "选择允许的应用（${rule.packages.size} 个）")
+                else Loc.p("Choose the list (${rule.packages.size})", "选择名单（${rule.packages.size} 个）"),
+                fontSize = 12.sp,
+            )
+        }
+        if (mode == "both") {
+            OutlinedButton(
+                onClick = { onPickApps("deny") },
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) {
+                Text(Loc.p("Choose denied apps (${rule.deny.size})", "选择禁止的应用（${rule.deny.size} 个）"), fontSize = 12.sp)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetButton(Loc.t("取消"), primary = false, modifier = Modifier.weight(1f)) { close() }
+            SheetButton(Loc.t("保存"), modifier = Modifier.weight(1f)) {
+                close()
                 onSave(rule.copy(name = name.ifBlank { Loc.t("未命名") }, mode = mode, hard = hard))
-            }) { Text(Loc.t("保存")) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(Loc.t("取消")) } },
-    )
+            }
+        }
+    }
 }
 
 /**
