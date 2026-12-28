@@ -1,25 +1,22 @@
 package com.qqqorange.kingoffocus.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,45 +56,32 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
     var day by remember { mutableStateOf(DistractMath.today()) }
     var view by remember { mutableStateOf("month") }
     var month by remember { mutableStateOf(day.take(7)) }
-    val scroll = rememberScrollState()
 
     val monthData = remember(items, month) { DistractMath.monthCounts(items, month) }
     val groups = remember(items, day) { DistractMath.dayGroups(items, day) }
     val dayItems = remember(items, day) { items.filter { it.day == day } }
     val pending = items.count { !it.done }
 
-    Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 14.dp, vertical = 8.dp)) {
-        // —— 顶部：返回 + 标题 ——
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(Loc.t("‹ 返回"), fontSize = 14.sp) }
-            Spacer(Modifier.width(2.dp))
-            Text(Loc.t("分心事件"), fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
+    ScreenColumn(modifier = Modifier.systemBarsPadding()) {
+        // —— 顶部：返回 + 标题 + 待处理数 ——
+        BackHeader(title = Loc.t("分心事件"), onBack = onBack) {
             if (pending > 0) Pill(Loc.p("$pending pending", "待处理 $pending"), MaterialTheme.colorScheme.secondary)
         }
         Text(
             Loc.t("专注时冒出的零散想法，先记下来就好。记下这个动作本身就算把它从脑子里搬出来了。"),
-            fontSize = 11.sp,
+            fontSize = KofType.label,
+            lineHeight = 17.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 2.dp, top = 2.dp, bottom = 8.dp),
         )
 
         // —— 日历 ——
         Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(
-                    onClick = { view = "week" },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                ) { Text(if (view == "week") Loc.t("● 周视图") else Loc.t("周视图"), fontSize = 12.sp) }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(
-                    onClick = { view = "month" },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                ) { Text(if (view == "month") Loc.t("● 月视图") else Loc.t("月视图"), fontSize = 12.sp) }
-            }
-            Spacer(Modifier.height(10.dp))
+            Segmented(
+                options = listOf("week" to Loc.t("周视图"), "month" to Loc.t("月视图")),
+                selected = view,
+                onSelect = { view = it },
+            )
+            Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = {
                     if (view == "month") {
@@ -106,11 +90,11 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                         val d = LocalDate.parse(day).minusWeeks(1)
                         day = d.toString(); month = day.take(7)
                     }
-                }) { Text("‹", fontSize = 16.sp) }
+                }) { Text("‹", fontSize = 18.sp) }
                 Text(
                     if (view == "month") Loc.p("${month.take(4)}-${month.substring(5)}", "${month.take(4)} 年 ${month.substring(5).toInt()} 月")
                     else Loc.p("Week of $day", "${day} 那周"),
-                    fontSize = 13.sp,
+                    fontSize = KofType.bodySm,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.weight(1f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -122,7 +106,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                         val d = LocalDate.parse(day).plusWeeks(1)
                         day = d.toString(); month = day.take(7)
                     }
-                }) { Text("›", fontSize = 16.sp) }
+                }) { Text("›", fontSize = 18.sp) }
                 TextButton(onClick = {
                     day = DistractMath.today(); month = day.take(7)
                 }) { Text(Loc.t("今天"), fontSize = 12.sp) }
@@ -147,7 +131,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Text(
                 Loc.t("点任意一天查看那天的全部记录；绿点表示当天都处理完了。"),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -183,8 +167,8 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                                     },
                                     fontSize = 9.sp,
                                     color = when (gState) {
-                                        "done" -> Color(0xFF3FBF7F)
-                                        "missed" -> Color(0xFFE05A5A)
+                                        "done" -> KofColors.success
+                                        "missed" -> MaterialTheme.colorScheme.error
                                         else -> MaterialTheme.colorScheme.onSurfaceVariant
                                     },
                                 )
@@ -193,7 +177,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                         Spacer(Modifier.height(2.dp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(g.label, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(g.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.width(8.dp))
                         Box(
                             Modifier.weight(1f).height(1.dp)
@@ -229,34 +213,16 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                 fontSize = 12.sp,
                 modifier = Modifier.padding(top = 10.dp),
             )
+            Spacer(Modifier.height(8.dp))
+            Segmented(
+                options = listOf(
+                    "tl" to Loc.t("左上"), "tr" to Loc.t("右上"),
+                    "bl" to Loc.t("左下"), "br" to Loc.t("右下"),
+                ),
+                selected = cfg.distract.buttonCorner,
+                onSelect = { v -> Store.update { it.copy(distract = it.distract.copy(buttonCorner = v)) } },
+            )
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("tl" to Loc.t("左上"), "tr" to Loc.t("右上"), "bl" to Loc.t("左下"), "br" to Loc.t("右下")).forEach { (v, label) ->
-                    val on = cfg.distract.buttonCorner == v
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .background(
-                                if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                                else Color.Transparent,
-                                RoundedCornerShape(10.dp),
-                            )
-                            .clickable {
-                                Store.update { it.copy(distract = it.distract.copy(buttonCorner = v)) }
-                            }
-                            .padding(vertical = 8.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            label,
-                            fontSize = 12.sp,
-                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (on) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
             HLine()
             Stepper(
                 title = Loc.t("重复提醒间隔"),
@@ -272,7 +238,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
             Text(
                 if (cfg.distract.remindMinutes == 0) Loc.t("0 = 只在时段结束时提醒一次")
                 else Loc.p("Remind about pending items every ${cfg.distract.remindMinutes} min after a block ends", "时段结束后每 ${cfg.distract.remindMinutes} 分钟提醒一次未完成项"),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Stepper(
@@ -287,7 +253,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
             )
             Text(
                 Loc.t("超过这么多天就不再提醒，避免陈年旧账天天弹"),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -302,13 +268,13 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
             if (hits.isEmpty()) {
                 Text(
                     Loc.t("今天还没被拦过。要么很自律，要么规则没生效——去总览看看守护状态。"),
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 Text(
                     Loc.p("$total times in all. The one at the top is the one most worth turning off.", "共 $total 次。次数最多的那一个，就是最值得关掉的那一个。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -321,7 +287,7 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
                         Spacer(Modifier.width(8.dp))
                         Text(
                             h.label,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -351,32 +317,20 @@ fun DistractScreen(cfg: Config, onBack: () -> Unit) {
 @Composable
 private fun ItemRow(it: DistractItem) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 7.dp),
-        verticalAlignment = Alignment.Top,
+        Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier
-                .padding(top = 2.dp)
-                .size(17.dp)
-                .background(
-                    if (it.done) Color(0xFF3FBF7F) else Color.Transparent,
-                    RoundedCornerShape(5.dp),
-                )
-                .border(
-                    1.dp,
-                    if (it.done) Color(0xFF3FBF7F) else MaterialTheme.colorScheme.surfaceVariant,
-                    RoundedCornerShape(5.dp),
-                )
-                .clickable { DistractStore.setDone(it.id, !it.done) },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (it.done) Text("✓", fontSize = 11.sp, color = Color.White)
-        }
-        Spacer(Modifier.width(9.dp))
+        CheckMark(
+            checked = it.done,
+            onToggle = { v -> DistractStore.setDone(it.id, v) },
+            tint = KofColors.success,
+            onTint = KofColors.onSuccess,
+        )
+        Spacer(Modifier.width(4.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 it.text,
-                fontSize = 13.sp,
+                fontSize = KofType.bodySm,
                 textDecoration = if (it.done) TextDecoration.LineThrough else TextDecoration.None,
                 color = if (it.done) MaterialTheme.colorScheme.onSurfaceVariant
                 else MaterialTheme.colorScheme.onSurface,
@@ -385,7 +339,7 @@ private fun ItemRow(it: DistractItem) {
             Text(
                 Loc.p("saved at ${hhmm(it.at)}", "${hhmm(it.at)} 写入") +
                     (if (it.segLabel.isBlank()) Loc.t(" · 不在自律时段内") else Loc.p(" · block ${it.segLabel}", " · 时段 ${it.segLabel}")),
-                fontSize = 10.sp,
+                fontSize = KofType.caption,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -462,7 +416,7 @@ private fun DayCell(
             .height(38.dp)
             .background(
                 if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                RoundedCornerShape(8.dp),
+                RoundedCornerShape(KofRadius.control),
             )
             .clickable { onPick(key) },
         contentAlignment = Alignment.Center,
@@ -470,7 +424,7 @@ private fun DayCell(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 "$d",
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = if (isToday || isSel) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isToday) MaterialTheme.colorScheme.primary
                 else if (isSel) MaterialTheme.colorScheme.onSurface
@@ -480,7 +434,7 @@ private fun DayCell(
                 Spacer(Modifier.height(2.dp))
                 Box(
                     Modifier.size(4.dp).background(
-                        if (allDone) Color(0xFF3FBF7F) else MaterialTheme.colorScheme.primary,
+                        if (allDone) KofColors.success else MaterialTheme.colorScheme.primary,
                         CircleShape,
                     ),
                 )
@@ -511,13 +465,13 @@ private fun WeekRow(
                     .weight(1f)
                     .background(
                         if (isSel) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else Color.Transparent,
-                        RoundedCornerShape(10.dp),
+                        RoundedCornerShape(KofRadius.control),
                     )
                     .clickable { onPick(key) }
                     .padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(Loc.p("W$w", "周$w"), fontSize = 9.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Loc.p("W$w", "周$w"), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
                     "${d.dayOfMonth}",
                     fontSize = 14.sp,
@@ -527,7 +481,7 @@ private fun WeekRow(
                 )
                 Text(
                     if (total == 0) "—" else "$done/$total",
-                    fontSize = 9.5.sp,
+                    fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

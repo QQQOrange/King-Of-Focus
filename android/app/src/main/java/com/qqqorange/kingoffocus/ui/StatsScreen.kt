@@ -167,13 +167,7 @@ fun StatsScreen(cfg: Config) {
         return PALETTE[((slot % PALETTE.size) + PALETTE.size) % PALETTE.size]
     }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ScreenColumn {
         PageHeader(Loc.t("使用统计"), Loc.t("只算你在用的时间：熄屏、锁屏、停在桌面都不计"))
 
         // —— 另一台设备 ——
@@ -191,7 +185,7 @@ fun StatsScreen(cfg: Config) {
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(KofRadius.panel))
                     .background(
                         if (danger) MaterialTheme.colorScheme.errorContainer
                         else MaterialTheme.colorScheme.surfaceVariant,
@@ -205,7 +199,7 @@ fun StatsScreen(cfg: Config) {
                         UsageAccess.State.NOT_ASKED -> Loc.t("需要「使用情况访问」才能统计")
                         UsageAccess.State.GRANTED -> Loc.t("统计精度可以更高")
                     },
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (danger) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
                 )
@@ -225,7 +219,7 @@ fun StatsScreen(cfg: Config) {
                                 UsageAccess.markAsked(cfg.stats)
                                 runCatching { ctx.startActivity(UsageAccess.settingsIntent()) }
                             },
-                        ) { Text(Loc.t("去授予使用情况访问"), fontSize = 11.5.sp) }
+                        ) { Text(Loc.t("去授予使用情况访问"), fontSize = 12.sp) }
                     }
                     if (!access.accAlive) {
                         TextButton(
@@ -233,26 +227,30 @@ fun StatsScreen(cfg: Config) {
                             onClick = {
                                 runCatching { ctx.startActivity(UsageAccess.accessibilityIntent()) }
                             },
-                        ) { Text(Loc.t("开启无障碍（更准）"), fontSize = 11.5.sp) }
+                        ) { Text(Loc.t("开启无障碍（更准）"), fontSize = 12.sp) }
                     }
                 }
             }
         }
 
         // —— 双轨 ——
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            val names = listOf(Loc.t("自律时段内"), Loc.t("时段外"), Loc.t("汇总"))
-            listOf<Boolean?>(true, false, null).forEachIndexed { i, t ->
-                Pill(names[i], on = tab == t, modifier = Modifier.weight(1f)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Segmented(
+                options = listOf(true to Loc.t("自律时段内"), false to Loc.t("时段外"), null to Loc.t("汇总")),
+                selected = tab,
+                onSelect = { t ->
                     tab = t
                     picked = null
-                }
-            }
+                },
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(4.dp))
             // 小问号：必须"在但不抢眼"，一旦做得醒目，用户会先点它而不是先看数据。
             // 点击热区按 48dp 给足，视觉圆点仍保持 26dp（外层盒子负责点按，内层只画圆）。
             Box(
                 Modifier
                     .size(48.dp)
+                    .clip(CircleShape)
                     .clickable { help = true },
                 contentAlignment = Alignment.Center,
             ) {
@@ -262,7 +260,7 @@ fun StatsScreen(cfg: Config) {
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("?", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("?", fontSize = KofType.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -300,32 +298,41 @@ fun StatsScreen(cfg: Config) {
         }
 
         // —— 视图 + 周期 ——
+        // 原来视图切换（日/周/月）和周期翻页（‹ 2026-12 › 今天）挤在同一行：
+        // 328dp 宽要放下 4 个胶囊 + 箭头 + 标签 + 「今天」，360dp 的机器上直接换行错位。
+        // 拆成上下两行：上一行选视图，下一行翻周期。
+        Segmented(
+            options = StatsView.entries.map { it to it.title },
+            selected = view,
+            onSelect = { v ->
+                view = v
+                picked = null
+            },
+        )
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            StatsView.entries.forEach { v ->
-                Pill(v.title, on = view == v, compact = true) {
-                    view = v
-                    picked = null
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            TextButton(
-                onClick = { anchor = shift(anchor, view, -1); picked = null },
-                contentPadding = PAD0,
-            ) { Text("‹", fontSize = 18.sp) }
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable {
+                    anchor = shift(anchor, view, -1); picked = null
+                },
+                contentAlignment = Alignment.Center,
+            ) { Text("‹", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface) }
             Text(
                 periodLabel(view, window, anchor),
-                fontSize = 11.5.sp,
+                fontSize = KofType.label,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.weight(1f),
             )
-            TextButton(
-                onClick = { anchor = shift(anchor, view, 1); picked = null },
-                contentPadding = PAD0,
-            ) { Text("›", fontSize = 18.sp) }
+            Box(
+                Modifier.size(44.dp).clip(CircleShape).clickable {
+                    anchor = shift(anchor, view, 1); picked = null
+                },
+                contentAlignment = Alignment.Center,
+            ) { Text("›", fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface) }
             if (anchor != today) {
                 TextButton(onClick = { anchor = today; picked = null }, contentPadding = PAD0) {
                     Text(Loc.t("今天"), fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
@@ -398,7 +405,7 @@ fun StatsScreen(cfg: Config) {
                 Text(
                     Loc.t("两者合计 ") + fmtDuration(onScope.secs + offScope.secs) +
                         Loc.t("，其中自律时段内占 ") + (onScope.secs * 100 / sum) + "%",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -451,7 +458,7 @@ fun StatsScreen(cfg: Config) {
                                 )
                                 Text(
                                     "  " + pct(s.secs, total) + "%",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
@@ -545,11 +552,11 @@ fun StatsScreen(cfg: Config) {
                     val atHour = StatsMetrics.atHour(days, tab, hp)
                     Text(
                         "%02d:00–%02d:59 · %s".format(hp, hp, fmtDuration(metrics.hourly[hp])),
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     if (atHour.isEmpty()) {
-                        Text(Loc.t("这一小时没有记录"), fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Loc.t("这一小时没有记录"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     } else {
                         atHour.take(6).forEach { it ->
                             Row(Modifier.fillMaxWidth().padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -561,7 +568,7 @@ fun StatsScreen(cfg: Config) {
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Text(fmtDuration(it.secs), fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(fmtDuration(it.secs), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         if (atHour.size > 6) {
@@ -616,7 +623,7 @@ fun StatsScreen(cfg: Config) {
                             fmtDuration((onScope.secs + offScope.secs) / (onScope.sessions + offScope.sessions))
                         else "—"
                         ),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -637,7 +644,7 @@ fun StatsScreen(cfg: Config) {
             val text = remember(bump, tab, window, view, cfg.rules.size, cfg.points) {
                 Report.build(now, days, tab, cfg.rules.size, cfg.points, period) { k -> labelOf(k) }
             }
-            Text(text, fontSize = 11.5.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+            Text(text, fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = {
@@ -700,14 +707,14 @@ private fun ReportArchiveDialog(ctx: android.content.Context, onClose: () -> Uni
     AppSheet(title = Loc.t("已保存的报告"), onDismiss = onClose) { close ->
         Column(Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 if (items.isEmpty()) {
-                    Text(Loc.t("还没有保存过。上面点「保存报告」就会存到本机。"), fontSize = 12.5.sp)
+                    Text(Loc.t("还没有保存过。上面点「保存报告」就会存到本机。"), fontSize = 13.sp)
                 }
                 items.forEach { it ->
                     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         Text(it.title.ifBlank { it.name }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             ReportStore.whenText(it.at) + " · " + it.size + Loc.t(" 字"),
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -717,7 +724,7 @@ private fun ReportArchiveDialog(ctx: android.content.Context, onClose: () -> Uni
                                 val cm = ctx.getSystemService(ClipboardManager::class.java)
                                 cm?.setPrimaryClip(ClipData.newPlainText(Loc.t("King Of Focus 使用报告"), t))
                                 toast(ctx, Loc.t("已复制"))
-                            }) { Text(Loc.t("复制"), fontSize = 11.5.sp) }
+                            }) { Text(Loc.t("复制"), fontSize = 12.sp) }
                             TextButton(onClick = {
                                 val t = ReportStore.read(it.name)
                                 if (t.isBlank()) { toast(ctx, Loc.t("读取失败")); return@TextButton }
@@ -732,12 +739,12 @@ private fun ReportArchiveDialog(ctx: android.content.Context, onClose: () -> Uni
                                         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                                     )
                                 }
-                            }) { Text(Loc.t("分享"), fontSize = 11.5.sp) }
+                            }) { Text(Loc.t("分享"), fontSize = 12.sp) }
                             TextButton(onClick = {
                                 ReportStore.delete(it.name)
                                 items = ReportStore.list()
                             }) {
-                                Text(Loc.t("删除"), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.error)
+                                Text(Loc.t("删除"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
@@ -790,33 +797,6 @@ private fun trackName(tab: Boolean?): String = when (tab) {
 private fun pct(sec: Int, total: Int): Int = if (total <= 0) 0 else (sec * 100 / total)
 
 // ------------------------------------------------------------------ 组件
-
-@Composable
-private fun Pill(
-    text: String,
-    on: Boolean,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val cs = MaterialTheme.colorScheme
-    Box(
-        modifier
-            .background(if (on) cs.primary else cs.surfaceVariant, RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick)
-            .padding(
-                horizontal = if (compact) 10.dp else 8.dp,
-                vertical = if (compact) 4.dp else 7.dp,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text,
-            fontSize = if (compact) 11.sp else 11.5.sp,
-            color = if (on) cs.onPrimary else cs.onSurfaceVariant,
-        )
-    }
-}
 
 @Composable
 private fun Dot(color: Color) {
@@ -912,9 +892,9 @@ private fun DayTimeline(
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             listOf(0, 6, 12, 18).forEach {
-                Text("%02d".format(it), fontSize = 8.5.sp, color = cs.onSurfaceVariant)
+                Text("%02d".format(it), fontSize = 9.sp, color = cs.onSurfaceVariant)
             }
-            Text("", fontSize = 8.5.sp)
+            Text("", fontSize = 9.sp)
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Canvas(
@@ -1033,7 +1013,7 @@ private fun WeekCalendar(
                 Spacer(Modifier.height(3.dp))
                 Text(
                     if (day.secs > 0) fmtShort(day.secs) else "",
-                    fontSize = 8.sp,
+                    fontSize = 9.sp,
                     color = cs.onSurfaceVariant,
                 )
             }
@@ -1088,14 +1068,14 @@ private fun MonthCalendar(
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(KofRadius.check))
                         .background(if (isToday) cs.primary.copy(alpha = 0.10f) else Color.Transparent)
                         .clickable { onOpenDay(date) }
                         .padding(vertical = 3.dp, horizontal = 2.dp),
                 ) {
                     Text(
                         "${date.dayOfMonth}",
-                        fontSize = 9.5.sp,
+                        fontSize = 10.sp,
                         color = when {
                             isToday -> cs.primary
                             inMonth -> cs.onSurface
@@ -1105,7 +1085,7 @@ private fun MonthCalendar(
                     )
                     Text(
                         if (day.secs > 0) fmtShort(day.secs) else " ",
-                        fontSize = 7.5.sp,
+                        fontSize = 9.sp,
                         color = cs.onSurfaceVariant.copy(alpha = if (inMonth) 1f else 0.5f),
                         maxLines = 1,
                     )
@@ -1150,14 +1130,14 @@ private fun MetricCard(
     val cs = MaterialTheme.colorScheme
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(KofRadius.panel))
             .background(cs.surface)
             .padding(horizontal = 10.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(accent))
             Spacer(Modifier.width(5.dp))
-            Text(title, fontSize = 10.5.sp, color = cs.onSurfaceVariant)
+            Text(title, fontSize = 11.sp, color = cs.onSurfaceVariant)
         }
         Spacer(Modifier.height(4.dp))
         Text(
@@ -1170,7 +1150,7 @@ private fun MetricCard(
         )
         Text(
             sub,
-            fontSize = 9.5.sp,
+            fontSize = 10.sp,
             color = cs.onSurfaceVariant,
             maxLines = 2,
             lineHeight = 13.sp,
@@ -1210,13 +1190,13 @@ private fun CompareRow(
             Modifier
                 .fillMaxWidth()
                 .height(6.dp)
-                .background(cs.surfaceVariant, RoundedCornerShape(3.dp)),
+                .background(cs.surfaceVariant, RoundedCornerShape(KofRadius.bar)),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth((share / 100f).coerceIn(0.004f, 1f))
                     .fillMaxHeight()
-                    .background(color, RoundedCornerShape(3.dp)),
+                    .background(color, RoundedCornerShape(KofRadius.bar)),
             )
         }
     }
@@ -1309,7 +1289,7 @@ private fun HourBars(
         Spacer(Modifier.height(3.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf(0, 6, 12, 18, 23).forEach {
-                Text("$it", fontSize = 8.5.sp, color = cs.onSurfaceVariant)
+                Text("$it", fontSize = 9.sp, color = cs.onSurfaceVariant)
             }
         }
     }
@@ -1342,7 +1322,7 @@ private fun DetailRow(
             Dot(color)
             Text(
                 item.label,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 fontWeight = if (expanded) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1351,7 +1331,7 @@ private fun DetailRow(
             Text(fmtDuration(item.secs), fontSize = 12.sp, color = cs.onSurface)
             Text(
                 "  " + pct(item.secs, total) + "%",
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = cs.onSurfaceVariant,
             )
         }
@@ -1382,27 +1362,27 @@ private fun DetailRow(
             Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .background(cs.surfaceVariant, RoundedCornerShape(2.dp)),
+                .background(cs.surfaceVariant, RoundedCornerShape(KofRadius.bar)),
         ) {
             Box(
                 Modifier
                     .fillMaxWidth(share.coerceIn(0.005f, 1f))
                     .fillMaxHeight()
-                    .background(color, RoundedCornerShape(2.dp)),
+                    .background(color, RoundedCornerShape(KofRadius.bar)),
             )
         }
         if (expanded) {
             if (spans.isEmpty()) {
                 Text(
                     Loc.t("没有分段明细（这一段数据是分轨之前记的，只有小时桶）"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
             } else {
                 Text(
                     Loc.p("${spans.size} blocks, about ", "共 ${spans.size} 段，合计约 ") + fmtDuration(spans.sumOf { it.second.mins } * 60),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -1410,13 +1390,13 @@ private fun DetailRow(
                     Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
                         Text(
                             d.format(DateTimeFormatter.ofPattern("MM-dd")),
-                            fontSize = 10.5.sp,
+                            fontSize = 11.sp,
                             color = cs.onSurfaceVariant,
                             modifier = Modifier.width(42.dp),
                         )
-                        Text(StatsMath.fmtSpan(s), fontSize = 10.5.sp, color = cs.onSurface)
+                        Text(StatsMath.fmtSpan(s), fontSize = 11.sp, color = cs.onSurface)
                         Spacer(Modifier.weight(1f))
-                        Text(Loc.p("${s.mins} min", "${s.mins} 分"), fontSize = 10.5.sp, color = cs.onSurfaceVariant)
+                        Text(Loc.p("${s.mins} min", "${s.mins} 分"), fontSize = 11.sp, color = cs.onSurfaceVariant)
                     }
                 }
                 if (spans.size > 40) {
@@ -1458,15 +1438,15 @@ private fun PeerCard(peer: com.qqqorange.kingoffocus.data.PeerStats) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(KofRadius.panel))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Loc.t("另一台设备"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(Loc.t("另一台设备"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(6.dp))
             Text(
                 who + if (peer.device.isNotBlank()) "（${peer.device}）" else "",
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -1474,7 +1454,7 @@ private fun PeerCard(peer: com.qqqorange.kingoffocus.data.PeerStats) {
         Text(
             Loc.p("Last ${last7.size} days: total ", "最近 ${last7.size} 天：总 ${com.qqqorange.kingoffocus.core.fmtDuration(total)} · ") +
                 Loc.p("of which in-hours ", "其中自律时段 ${com.qqqorange.kingoffocus.core.fmtDuration(on)}（$pct%）"),
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
         )
         val whenAt = peer.at
         Text(
@@ -1494,8 +1474,8 @@ private fun PeerCard(peer: com.qqqorange.kingoffocus.data.PeerStats) {
 @Composable
 private fun HelpBlock(title: String, body: String) {
     Column {
-        Text(title, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(3.dp))
-        Text(body, fontSize = 11.5.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(body, fontSize = 12.sp, lineHeight = 19.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

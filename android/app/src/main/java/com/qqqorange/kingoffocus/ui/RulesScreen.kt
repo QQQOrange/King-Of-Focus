@@ -1,28 +1,21 @@
 package com.qqqorange.kingoffocus.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,13 +58,7 @@ fun RulesScreen(cfg: Config) {
         hard = true,
     )
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ScreenColumn {
         PageHeader(Loc.t("自律规则"), Loc.t("名单里的应用在专注段不可用；白名单模式只允许名单内"))
 
         // 自律时段内**规则与时段都只读**（含番茄休息）。
@@ -96,12 +83,12 @@ fun RulesScreen(cfg: Config) {
             else -> Loc.t("生效中：规则正在按「时段」执行")
         }
         Panel {
-            Text(status, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(status, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (frozen) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     Loc.t("自律时段生效中（含番茄休息）：规则与本页开关暂时只读。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -115,36 +102,27 @@ fun RulesScreen(cfg: Config) {
         //  · 关：不锁整机，只在点开黑名单应用时弹 5 秒提示页，然后回桌面。
         // 关闭时白名单不参与判定（没有整机锁，"只允许名单内"没有意义），文案里写明。
         Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(Loc.t("展示锁机页面"), fontSize = 14.sp)
-                    Text(
-                        if (cfg.lock.showPage) {
-                            Loc.t("开启：专注段里整台手机锁住（回桌面 + 全屏遮罩），按现有锁机逻辑拦。")
-                        } else {
-                            Loc.t("关闭：不锁整机。桌面随便用，点开黑名单应用才弹 5 秒提示页并自动回桌面。")
-                        },
-                        fontSize = 10.5.sp,
-                        lineHeight = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(
-                    checked = cfg.lock.showPage,
-                    enabled = !frozen,
-                    onCheckedChange = { v ->
-                        if (frozen) {
-                            refuse()
-                        } else {
-                            Store.update { it.copy(lock = it.lock.copy(showPage = v)) }
-                            toast(
-                                ctx,
-                                if (v) Loc.t("已开启：专注段内整机锁机") else Loc.t("已关闭：只拦黑名单应用，点开时弹 5 秒提示"),
-                            )
-                        }
-                    },
-                )
-            }
+            ToggleRow(
+                title = Loc.t("展示锁机页面"),
+                sub = if (cfg.lock.showPage) {
+                    Loc.t("开启：专注段里整台手机锁住（回桌面 + 全屏遮罩），按现有锁机逻辑拦。")
+                } else {
+                    Loc.t("关闭：不锁整机。桌面随便用，点开黑名单应用才弹 5 秒提示页并自动回桌面。")
+                },
+                checked = cfg.lock.showPage,
+                enabled = !frozen,
+                onChange = { v ->
+                    if (frozen) {
+                        refuse()
+                    } else {
+                        Store.update { it.copy(lock = it.lock.copy(showPage = v)) }
+                        toast(
+                            ctx,
+                            if (v) Loc.t("已开启：专注段内整机锁机") else Loc.t("已关闭：只拦黑名单应用，点开时弹 5 秒提示"),
+                        )
+                    }
+                },
+            )
             Spacer(Modifier.height(4.dp))
             Text(
                 if (cfg.lock.showPage) {
@@ -152,7 +130,7 @@ fun RulesScreen(cfg: Config) {
                 } else {
                     Loc.t("这一档只看黑名单：白名单规则不参与判定（因为没有整机锁）。")
                 },
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -216,16 +194,17 @@ fun RulesScreen(cfg: Config) {
                     Spacer(Modifier.height(6.dp))
                     Text(
                         Loc.p("Plus ${r.foreign.size} desktop entries (sites / exe paths): not blocked here, carried back unchanged in a backup", "另有 ${r.foreign.size} 个桌面条目（网站 / exe 路径），手机端不拦，备份回桌面时原样带回"),
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(10.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = { if (frozen) refuse() else editing = r },
                         enabled = !frozen,
+                        modifier = Modifier.weight(1f),
                     ) { Text(Loc.t("编辑"), fontSize = 12.sp) }
                     OutlinedButton(
                         onClick = {
@@ -237,6 +216,7 @@ fun RulesScreen(cfg: Config) {
                             }
                         },
                         enabled = !frozen,
+                        modifier = Modifier.weight(1f),
                     ) { Text(Loc.t("复制"), fontSize = 12.sp) }
                     OutlinedButton(
                         onClick = {
@@ -247,7 +227,11 @@ fun RulesScreen(cfg: Config) {
                             }
                         },
                         enabled = !frozen,
-                    ) { Text(Loc.t("删除"), fontSize = 12.sp, color = MaterialTheme.colorScheme.error) }
+                        modifier = Modifier.weight(1f),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                    ) { Text(Loc.t("删除"), fontSize = 12.sp) }
                 }
             }
         }
@@ -308,47 +292,35 @@ private fun RuleDialog(
         // 模式：三选一。用三个横排按钮而不是"点一下循环"——
         // 循环切到第三态时，用户不知道自己按了几次。
         Column {
-            Text(Loc.t("模式"), fontSize = 13.sp)
+            Text(Loc.t("模式"), fontSize = KofType.bodySm, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(
+            Segmented(
+                options = listOf(
                     "blacklist" to Loc.t("黑名单"),
                     "whitelist" to Loc.t("白名单"),
                     "both" to Loc.t("两者"),
-                ).forEach { (k, label) ->
-                    OutlinedButton(
-                        onClick = { mode = k },
-                        modifier = Modifier.weight(1f),
-                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                            contentColor = if (mode == k) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                        ),
-                    ) { Text(if (mode == k) "● $label" else label, fontSize = 11.5.sp) }
-                }
-            }
-            Spacer(Modifier.height(4.dp))
+                ),
+                selected = mode,
+                onSelect = { mode = it },
+            )
+            Spacer(Modifier.height(6.dp))
             Text(
                 when (mode) {
                     "whitelist" -> Loc.t("只允许名单内的应用，其余一律拦。")
                     "both" -> Loc.t("允许名单放行、禁止名单拦截；两边都写了同一个应用时**以禁止为准**。")
                     else -> Loc.t("只拦名单内的应用，其余照常使用。")
                 },
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(Loc.t("固化"), fontSize = 13.sp)
-                Text(
-                    Loc.t("生效期间不允许关闭自律、不允许改设置"),
-                    fontSize = 10.5.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = hard, onCheckedChange = { hard = it })
-        }
+        ToggleRow(
+            title = Loc.t("固化"),
+            sub = Loc.t("生效期间不允许关闭自律、不允许改设置"),
+            checked = hard,
+            onChange = { hard = it },
+        )
         OutlinedButton(
             onClick = { onPickApps("allow") },
             modifier = Modifier.fillMaxWidth(),

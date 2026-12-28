@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,18 +13,17 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.List
+import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -46,7 +44,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -140,7 +137,7 @@ fun AppRoot() {
                                 when (t) {
                                     Tab.Home -> Icons.Outlined.Home
                                     Tab.Schedule -> Icons.Outlined.DateRange
-                                    Tab.Rules -> Icons.Outlined.List
+                                    Tab.Rules -> Icons.AutoMirrored.Outlined.List
                                     Tab.Stats -> Icons.Outlined.Assessment
                                     Tab.Settings -> Icons.Outlined.Settings
                                 },
@@ -149,7 +146,7 @@ fun AppRoot() {
                         },
                         // 10sp 在 320dp 宽的手机上只剩 8 个像素高的字，配合图标看很吃力。
                         // 11sp 是 Material 底部导航的下限，五个两字标签仍放得下。
-                        label = { Text(t.label, fontSize = 11.sp, maxLines = 1) },
+                        label = { Text(t.label, fontSize = KofType.sub, maxLines = 1) },
                     )
                 }
             }
@@ -184,49 +181,32 @@ private fun GoalReviewCard(
     onPick: (String) -> Unit,
 ) {
     Panel {
-        Text(Loc.t("上一段的目标"), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(Loc.t("上一段的目标"), fontSize = KofType.sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(3.dp))
         Text(
             ended.goal,
-            fontSize = 15.sp,
+            fontSize = KofType.titleSm,
             fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(8.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("done" to Loc.t("做完了"), "partial" to Loc.t("做了一半"), "missed" to Loc.t("没做成")).forEach { (v, label) ->
-                val on = ended.state == v
-                val tint = when (v) {
-                    "done" -> Color(0xFF3FBF7F)
-                    "missed" -> Color(0xFFE05A5A)
-                    else -> MaterialTheme.colorScheme.primary
+        Spacer(Modifier.height(10.dp))
+        // 三档：统一走分段控件（选中态 = 淡底 + 描边 + 各自语义色）
+        val cs = MaterialTheme.colorScheme
+        val doneColor = KofColors.success
+        val missColor = cs.error
+        Segmented(
+            options = listOf("done" to Loc.t("做完了"), "partial" to Loc.t("做了一半"), "missed" to Loc.t("没做成")),
+            selected = ended.state,
+            onSelect = onPick,
+            tintOf = { v ->
+                when (v) {
+                    "done" -> doneColor
+                    "missed" -> missColor
+                    else -> cs.primary
                 }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .background(
-                            if (on) tint.copy(alpha = 0.18f) else Color.Transparent,
-                            RoundedCornerShape(10.dp),
-                        )
-                        .border(
-                            1.dp,
-                            if (on) tint else MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(10.dp),
-                        )
-                        .clickable { onPick(v) }
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        label,
-                        fontSize = 12.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (on) tint else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
+            },
+        )
     }
 }
 
@@ -245,7 +225,7 @@ private fun GoalReviewCard(
 private fun GuardStrip(missing: List<com.qqqorange.kingoffocus.core.PermItem>, running: Boolean) {
     val ctx = LocalContext.current
     val bad = missing.isNotEmpty() || !running
-    val accent = if (bad) Color(0xFFF5A524) else Color(0xFF3FBF7F)
+    val accent = if (bad) KofColors.warning else KofColors.success
     val head = when {
         missing.isNotEmpty() -> Loc.t("现在没有在守护")
         !running -> Loc.t("守护服务没有在运行")
@@ -258,7 +238,7 @@ private fun GuardStrip(missing: List<com.qqqorange.kingoffocus.core.PermItem>, r
     }
     Surface(
         color = accent.copy(alpha = 0.12f),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(KofRadius.panel),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
@@ -271,20 +251,21 @@ private fun GuardStrip(missing: List<com.qqqorange.kingoffocus.core.PermItem>, r
                         GuardService.start(ctx)
                     }
                 }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(8.dp).background(accent, CircleShape))
             Spacer(Modifier.width(9.dp))
             Column(Modifier.weight(1f)) {
-                Text(head, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                Text(head, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = accent)
                 Text(
                     detail,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (bad) Text(Loc.t("去修复"), fontSize = 11.5.sp, color = accent)
+            if (bad) Text(Loc.t("去修复"), fontSize = 12.sp, color = accent)
         }
     }
 }
@@ -384,13 +365,7 @@ private fun HomeScreen(cfg: Config) {
     val todayLongest = todayPlan.flatMap { Slots.windowsOf(it) }
         .maxOfOrNull { it.to - it.from } ?: 0
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ScreenColumn {
         PageHeader("King Of Focus", Loc.t("自律不是折磨自己，是把注意力还给你"))
 
         // 守护状态带：一眼看清"现在到底有没有在守"。
@@ -422,7 +397,7 @@ private fun HomeScreen(cfg: Config) {
                             st.inBreak -> Loc.t("休息一下，喝水、走两步")
                             else -> Loc.t("规则生效中，坚持一下")
                         },
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -467,7 +442,7 @@ private fun HomeScreen(cfg: Config) {
                             "Next block at ${nx.at} (in ${com.qqqorange.kingoffocus.core.BriefMath.fmtLeft(nx.inSecs)})",
                             "下一段 ${nx.at} 开始（${com.qqqorange.kingoffocus.core.BriefMath.fmtLeft(nx.inSecs)}后）",
                         ),
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -476,7 +451,7 @@ private fun HomeScreen(cfg: Config) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     Loc.p("Interrupted $blocksNow×(this block)", "这一节已被打断 $blocksNow 次"),
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.error.copy(alpha = 0.9f),
                 )
             }
@@ -527,6 +502,7 @@ private fun HomeScreen(cfg: Config) {
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondary,
+                            contentColor = MaterialTheme.colorScheme.onSecondary,
                         ),
                     ) { Text(Loc.t("试 25 分钟"), fontSize = 12.sp) }
                 }
@@ -589,7 +565,7 @@ private fun HomeScreen(cfg: Config) {
                         Modifier
                             .weight(1f)
                             .fillMaxSize()
-                            .background(color, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)),
+                            .background(color, androidx.compose.foundation.shape.RoundedCornerShape(KofRadius.bar)),
                     )
                 }
             }
@@ -608,7 +584,7 @@ private fun HomeScreen(cfg: Config) {
             // 主指标占一整行：它是这一块的主角，和下面两个次要指标抢宽会挤到换行，
             // 三列等宽在 320dp 的小屏上会把"1 小时 30 分"折成两行，看着像两张卡。
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(Loc.t("今日自律总时长"), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(Loc.t("今日自律总时长"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.weight(1f))
                 Text(
                     Slots.fmtMinutes(todayPlanMin),
@@ -625,7 +601,7 @@ private fun HomeScreen(cfg: Config) {
                 } else {
                     Loc.t("今天还没有排班")
                 },
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (todayPlanMin == 0) {
@@ -649,7 +625,7 @@ private fun HomeScreen(cfg: Config) {
                     GuardLevel.BASIC -> Loc.t("基础 · 每秒轮询 + 悬浮窗遮罩")
                     GuardLevel.NONE -> Loc.t("未生效 · 还差下面几项")
                 },
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(6.dp))
@@ -681,7 +657,7 @@ private fun HomeScreen(cfg: Config) {
                 Text(
                     Loc.t("通知被关：常驻状态、阶段提醒、完成通知、每日汇总都不会出现。")
                         + Loc.t("统计与拦截仍照常工作。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.error,
                 )

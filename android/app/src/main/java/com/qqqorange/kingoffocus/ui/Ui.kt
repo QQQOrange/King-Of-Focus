@@ -1,6 +1,8 @@
 package com.qqqorange.kingoffocus.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,22 +11,27 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -36,8 +43,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,12 +55,38 @@ import kotlinx.coroutines.launch
 /**
  * 统一的界面零件。
  *
- * 之前每个页面各写各的间距、字号、圆角，看起来像三个人做的。这里把它们收成一套：
- * 标题 18sp/半粗、卡片 18dp 圆角、内容 12dp 内边距、说明文字 11.5sp 次要色。
- * 改一次，所有页面一起变。
+ * 所有页面只从这里取样式：字号走 [KofType]、间距走 [KofSpace]、圆角走 [KofRadius]、
+ * 颜色走 MaterialTheme 的角色 + [KofColors] 的语义色。页面里不再出现散写的
+ * `fontSize = 12.sp`、`RoundedCornerShape(KofRadius.control)`、`Color(0xFF3FBF7F)`。
+ * 改一次，全应用一起变。
  */
 
-val CardShape = RoundedCornerShape(18.dp)
+/** 卡片圆角（18dp），保留旧名字以便各页继续引用 */
+val CardShape = RoundedCornerShape(KofRadius.card)
+
+/**
+ * 页面容器：所有一级页面、二级页面都用它。
+ *
+ * 之前五个 tab 是 `padding(horizontal = 14.dp, vertical = 12.dp)`，分心页/周复盘是
+ * `vertical = 8.dp`，向导是 `18.dp / 16.dp` —— 切 tab 时正文的左边缘会左右跳 2~4dp，
+ * 卡片间距也从 8 到 10 不等。现在统一成 16/12 的 4dp 网格 + 12dp 分组间距，
+ * 整页只滚一层（不再出现"内层滚动和外层滚动打架"）。
+ */
+@Composable
+fun ScreenColumn(
+    modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier
+            .fillMaxSize()
+            .verticalScroll(scroll)
+            .padding(horizontal = KofSpace.pageH, vertical = KofSpace.pageV),
+        verticalArrangement = Arrangement.spacedBy(KofSpace.gap),
+        content = content,
+    )
+}
 
 /**
  * 页面大标题 + 一句说明。
@@ -59,9 +94,8 @@ val CardShape = RoundedCornerShape(18.dp)
  * 说明文字默认只占两行，超出才给「展开」。
  *
  * 为什么：这些说明原本是给桌面写的，一条能写到七八十字。在 360dp 的手机上
- * 「自律时段」那条要占四行（实测 216px），首屏五分之一就没了 —— 而它是
- * **看一次就懂** 的操作提示，不该每次都占着地方。两行足以表达大意，
- * 想读全的点一下展开，不想读的一个字都不用看。
+ * 「自律时段」那条要占四行，首屏五分之一就没了 —— 而它是**看一次就懂** 的
+ * 操作提示，不该每次都占着地方。两行足以表达大意，想读全的点一下展开。
  *
  * 只有真的超过两行才出现「展开」按钮，短说明看起来和以前一样。
  */
@@ -69,13 +103,19 @@ val CardShape = RoundedCornerShape(18.dp)
 fun PageHeader(title: String, sub: String? = null) {
     var expanded by remember { mutableStateOf(false) }
     var canExpand by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            title,
+            fontSize = KofType.page,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
+            lineHeight = 30.sp,
+        )
         if (!sub.isNullOrBlank()) {
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(KofSpace.xs))
             Text(
                 sub,
-                fontSize = 12.sp,
+                fontSize = KofType.label,
                 lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 2,
@@ -84,8 +124,6 @@ fun PageHeader(title: String, sub: String? = null) {
                     // 双向同步，不能只置 true。
                     // 系统字号调小、或者进分屏后宽度变大，文字可能只占一行了 ——
                     // 这时按钮必须跟着消失，否则会留下一个点了没反应的「展开」。
-                    // 展开状态下 lineCount 必然 > 2（本来就超两行才给的按钮），
-                    // 所以这里不会把按钮误撤掉。
                     val over = r.hasVisualOverflow || r.lineCount > 2
                     if (over != canExpand) canExpand = over
                 },
@@ -93,47 +131,95 @@ fun PageHeader(title: String, sub: String? = null) {
             if (canExpand) {
                 Text(
                     if (expanded) Loc.t("收起") else Loc.t("展开"),
-                    fontSize = 11.5.sp,
+                    fontSize = KofType.sub,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary,
-                    // clickable 放在 padding 外面：反过来的话，可点区域的 bounds
-                    // 会从父级 padding 里"漏"出去（实测起点跑到 x=6，和标题差 36px）。
-                    // 这样写既让触控区带上上下留白，又保持和标题左对齐。
+                    // clickable 放在 padding 外面：反过来可点区域的 bounds 会从父级
+                    // padding 里"漏"出去，和标题错位。这样既带上留白又保持左对齐。
                     modifier = Modifier
                         .clickable { expanded = !expanded }
-                        .padding(top = 3.dp, bottom = 6.dp),
+                        .padding(top = 2.dp, bottom = 4.dp, end = 8.dp),
                 )
             }
         }
     }
 }
 
-/** 小节标题 */
+/** 二级整页的顶栏：返回箭头 + 标题 + 右侧插槽（分心页的待处理胶囊、周复盘的计数等） */
+@Composable
+fun BackHeader(
+    title: String,
+    onBack: () -> Unit,
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+        // 返回键：48dp 热区贴左边，箭头视觉位置和页面留白对齐
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = (-12).dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onBack),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "‹",
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 4.dp),
+            )
+        }
+        Row(
+            Modifier.align(Alignment.CenterStart).fillMaxWidth().padding(start = 36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                title,
+                fontSize = KofType.headline,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            trailing()
+        }
+    }
+}
+
+/** 小节标题：比正文小一号、次要色、略缩进，作为卡片组的分隔 */
 @Composable
 fun SectionTitle(text: String) {
-    Spacer(Modifier.height(10.dp))
     Text(
         text,
-        fontSize = 12.sp,
+        fontSize = KofType.label,
         fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.3.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 2.dp),
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
     )
 }
 
-/** 一张卡片：所有设置项都套在它里面，视觉上才成组 */
+/**
+ * 一张卡片：所有设置项都套在它里面，视觉上才成组。
+ *
+ * 浅色模式下白卡片压在 #F6F8FB 底上原本没有边界（只能靠阴影，而阴影在扁平风格里
+ * 又被关掉了），所以补一条 1dp 的 outlineVariant 发丝线；深色模式下它是几乎看不见的，
+ * 只用来把卡片和背景分开。
+ */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = CardShape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), content = content)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), content = content)
     }
 }
 
@@ -156,18 +242,25 @@ fun ToggleRow(
     sub: String? = null,
     checked: Boolean,
     divider: Boolean = false,
+    enabled: Boolean = true,
     onChange: (Boolean) -> Unit,
 ) {
     if (divider) HLine()
-    val longSub = !sub.isNullOrBlank() && sub.length > SUB_INLINE_MAX
+    val longSub = !sub.isNullOrBlank() && sub.length > SUB_INLINE_MAX && enabled
     var showSub by remember(sub) { mutableStateOf(false) }
+    val cs = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().padding(vertical = if (longSub) 4.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, fontSize = 14.sp, modifier = Modifier.weight(1f, fill = false))
+                Text(
+                    title,
+                    fontSize = KofType.body,
+                    color = if (enabled) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
                 if (longSub) {
                     Box(
                         Modifier
@@ -178,17 +271,14 @@ fun ToggleRow(
                         Box(
                             Modifier
                                 .size(20.dp)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                                    CircleShape,
-                                ),
+                                .background(cs.surfaceVariant.copy(alpha = 0.45f), CircleShape),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 "?",
-                                fontSize = 11.sp,
+                                fontSize = KofType.sub,
                                 fontWeight = FontWeight.Medium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = cs.onSurfaceVariant,
                             )
                         }
                     }
@@ -198,14 +288,111 @@ fun ToggleRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     sub,
-                    fontSize = 11.sp,
+                    fontSize = KofType.sub,
                     lineHeight = 15.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = cs.onSurfaceVariant,
                 )
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Spacer(Modifier.width(KofSpace.sm))
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+/**
+ * 分段选择器：一组互斥选项（周/月视图、今天/本周、模式三选一、一周七天…）。
+ *
+ * 以前这同一个东西在 6 个页面里画了 6 遍，每处圆角、底色、选中态都不一样：
+ * 有的 `OutlinedButton` 前面加个「●」，有的是 10dp 圆角块 + 描边，有的只有底色。
+ * 现在统一成一个带底槽的分段控件：外层 surfaceVariant 槽 + 选中项着主色淡底与描边，
+ * 整条高 48dp，单手点得中。
+ */
+@Composable
+fun <T> Segmented(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    accent: Color? = null,
+    /** 个别分段有自己的语义色（例如「做完了」绿、「没做成」红），按值给色 */
+    tintOf: ((T) -> Color)? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(cs.surfaceVariant.copy(alpha = 0.55f), RoundedCornerShape(KofRadius.panel))
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            val tint = tintOf?.invoke(value) ?: accent ?: cs.primary
+            Box(
+                Modifier
+                    .weight(1f)
+                    .heightIn(min = 42.dp)
+                    .clip(RoundedCornerShape(KofRadius.control))
+                    .background(if (on) tint.copy(alpha = 0.18f) else Color.Transparent)
+                    .border(
+                        1.dp,
+                        if (on) tint.copy(alpha = 0.6f) else Color.Transparent,
+                        RoundedCornerShape(KofRadius.control),
+                    )
+                    .clickable(enabled = enabled) { onSelect(value) }
+                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label,
+                    fontSize = KofType.label,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (on) tint else cs.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.5f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 勾选框：48dp 热区 + 20dp 方框（6dp 圆角）。
+ *
+ * 原来分心清单里是 17dp 的框贴在行首，向导里是 18dp，点歪就变成"点了没反应"；
+ * 现在统一成 48dp 热区，行高自然到 48dp，也符合 Material 的最小触控尺寸。
+ */
+@Composable
+fun CheckMark(
+    checked: Boolean,
+    onToggle: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    tint: Color? = null,
+    onTint: Color? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val onColor = tint ?: cs.primary
+    val markColor = onTint ?: cs.onPrimary
+    val shape = RoundedCornerShape(KofRadius.check)
+    Box(
+        modifier.size(48.dp).clip(CircleShape).clickable(enabled = enabled) { onToggle(!checked) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(20.dp)
+                .clip(shape)
+                .background(if (checked) onColor else Color.Transparent)
+                .border(1.5.dp, if (checked) onColor else cs.outline, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (checked) {
+                Text("✓", fontSize = KofType.label, fontWeight = FontWeight.Bold, color = markColor)
+            }
+        }
     }
 }
 
@@ -246,12 +433,17 @@ fun AppSheet(
             Modifier
                 .fillMaxWidth()
                 .imePadding()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (!title.isNullOrBlank()) {
-                Text(title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    title,
+                    fontSize = KofType.section,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(bottom = 2.dp),
+                )
             }
             content(close)
         }
@@ -268,18 +460,24 @@ fun SheetButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val mod = modifier.fillMaxWidth()
+    val mod = modifier.fillMaxWidth().heightIn(min = 48.dp)
     if (primary && color == null) {
-        Button(onClick = onClick, enabled = enabled, modifier = mod) { Text(text, fontSize = 14.sp) }
+        Button(onClick = onClick, enabled = enabled, modifier = mod) {
+            Text(text, fontSize = KofType.body)
+        }
     } else if (primary) {
         Button(
             onClick = onClick,
             enabled = enabled,
             modifier = mod,
             colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = color!!),
-        ) { Text(text, fontSize = 14.sp) }
+        ) {
+            Text(text, fontSize = KofType.body)
+        }
     } else {
-        OutlinedButton(onClick = onClick, enabled = enabled, modifier = mod) { Text(text, fontSize = 14.sp) }
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = mod) {
+            Text(text, fontSize = KofType.body)
+        }
     }
 }
 
@@ -302,18 +500,19 @@ fun Stepper(
         Text(
             title,
             Modifier.weight(1f),
-            fontSize = 14.sp,
+            fontSize = KofType.body,
             color = if (enabled) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
         )
         StepBtn("−", enabled) { onChange((value - step).coerceIn(min, max)) }
         Text(
             "$value$unit",
-            fontSize = 13.sp,
+            fontSize = KofType.bodySm,
+            fontWeight = FontWeight.Medium,
             // 原来是死宽 64dp：「1440 分钟」这种四位数 + 两个字正好顶满，
             // 系统字号放大一点就被截。给个下限让它自己长，文字永远完整。
             modifier = Modifier.widthIn(min = 64.dp).padding(horizontal = 4.dp),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
         StepBtn("+", enabled) { onChange((value + step).coerceIn(min, max)) }
     }
@@ -326,14 +525,19 @@ private fun StepBtn(label: String, enabled: Boolean = true, onClick: () -> Unit)
         // 30dp 时按得中但按不准，误触一次就多一分钟。48dp 视觉上略大，但连点稳得多。
         Modifier
             .size(48.dp)
+            .clip(CircleShape)
             .background(
                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
-                CircleShape,
             )
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            fontSize = KofType.section,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
+        )
     }
 }
 
@@ -344,7 +548,7 @@ fun HLine() {
         Modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .background(MaterialTheme.colorScheme.outlineVariant),
     )
 }
 
@@ -353,10 +557,10 @@ fun HLine() {
 fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primary) {
     Box(
         Modifier
-            .background(color.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
-            .padding(horizontal = 9.dp, vertical = 3.dp),
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(KofRadius.pill))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
     ) {
-        Text(text, fontSize = 10.5.sp, color = color, fontWeight = FontWeight.Medium)
+        Text(text, fontSize = KofType.sub, color = color, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -364,9 +568,9 @@ fun Pill(text: String, color: Color = MaterialTheme.colorScheme.primary) {
 @Composable
 fun RowScope.KV(label: String, value: String, valueColor: Color = MaterialTheme.colorScheme.onSurface) {
     Column(Modifier.weight(1f)) {
-        Text(label, fontSize = 10.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(label, fontSize = KofType.sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(2.dp))
-        Text(value, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = valueColor)
+        Text(value, fontSize = KofType.body, fontWeight = FontWeight.SemiBold, color = valueColor)
     }
 }
 
@@ -374,10 +578,10 @@ fun RowScope.KV(label: String, value: String, valueColor: Color = MaterialTheme.
 @Composable
 fun EmptyHint(text: String) {
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 22.dp),
+        Modifier.fillMaxWidth().padding(vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text(text, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(text, fontSize = KofType.bodySm, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
@@ -388,7 +592,8 @@ fun InfoRow(label: String, value: String) {
         Modifier.fillMaxWidth().padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+        Text(label, fontSize = KofType.bodySm, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(KofSpace.sm))
+        Text(value, fontSize = KofType.bodySm, fontWeight = FontWeight.Medium, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false))
     }
 }

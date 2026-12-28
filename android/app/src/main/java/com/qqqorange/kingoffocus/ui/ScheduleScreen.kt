@@ -12,14 +12,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -358,13 +356,7 @@ fun ScheduleScreen(cfg: Config) {
     val cs = MaterialTheme.colorScheme
     val frozen = frozenNow()
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(pageScroll)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ScreenColumn(scroll = pageScroll) {
         PageHeader(
             Loc.t("自律时段"),
             Loc.t("纵向是时间、横向是星期。点一格 = 选中/取消；长按空白处拖动 = 框选；") +
@@ -377,7 +369,7 @@ fun ScheduleScreen(cfg: Config) {
             Text(
                 Loc.t("专注段生效中：这一页暂时只读。等这一段结束再改；")
                     + Loc.t("或者用积分解锁 / 暂停锁机 / 停止本段，之后就能改。"),
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 color = cs.error,
             )
         }
@@ -395,7 +387,7 @@ fun ScheduleScreen(cfg: Config) {
                         .background(
                             if (on) MaterialTheme.colorScheme.primary
                             else MaterialTheme.colorScheme.surfaceVariant,
-                            RoundedCornerShape(999.dp),
+                            RoundedCornerShape(KofRadius.pill),
                         )
                         .clickable(enabled = !frozen) {
                             if (p.id != active.id) {
@@ -415,7 +407,7 @@ fun ScheduleScreen(cfg: Config) {
                 ) {
                     Text(
                         p.name,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         color = if (on) MaterialTheme.colorScheme.onPrimary
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -557,14 +549,14 @@ fun ScheduleScreen(cfg: Config) {
             if (cfg.rules.isEmpty()) {
                 Text(
                     Loc.t("还没有自律规则分组，先去「自律规则」建一组。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = cs.onSurfaceVariant,
                 )
             } else {
                 Text(
                     Loc.t("换方案 = 换时间表 + 换管哪些分组。比如「工作日」那套只绑工作类，")
                         + Loc.t("「周末」那套只绑娱乐类，互不干扰。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = cs.onSurfaceVariant,
                 )
             }
@@ -589,7 +581,7 @@ fun ScheduleScreen(cfg: Config) {
                                 .background(
                                     if (on) MaterialTheme.colorScheme.primary
                                     else MaterialTheme.colorScheme.surfaceVariant,
-                                    RoundedCornerShape(999.dp),
+                                    RoundedCornerShape(KofRadius.pill),
                                 )
                                 .clickable(enabled = !frozen) {
                                     if (!on) Store.update { it.copy(granularity = v) }
@@ -634,7 +626,7 @@ fun ScheduleScreen(cfg: Config) {
                             if (!editable[d]) {
                                 Text(
                                     Loc.t("锁"),
-                                    fontSize = 7.sp,
+                                    fontSize = 9.sp,
                                     color = cs.onSurfaceVariant.copy(alpha = 0.55f),
                                 )
                             }
@@ -651,7 +643,7 @@ fun ScheduleScreen(cfg: Config) {
             if (dragging && moving != null && blockSeg.isNotEmpty()) {
                 Text(
                     Loc.t("正在移动 ") + Slots.fmtBlock(moving) + Loc.t(" · 松手就放到这个位置"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = cs.primary,
                     modifier = Modifier.padding(bottom = 4.dp),
@@ -670,7 +662,7 @@ fun ScheduleScreen(cfg: Config) {
                             ) {
                                 Text(
                                     "%02d:00".format(h),
-                                    fontSize = 8.5.sp,
+                                    fontSize = 9.sp,
                                     color = cs.onSurfaceVariant,
                                     modifier = Modifier.padding(top = 1.dp, start = 1.dp),
                                 )
@@ -892,7 +884,7 @@ fun ScheduleScreen(cfg: Config) {
                                         val layout = tm.measure(
                                             androidx.compose.ui.text.AnnotatedString(Slots.fmtBlock(b)),
                                             style = androidx.compose.ui.text.TextStyle(
-                                                fontSize = 8.sp,
+                                                fontSize = 9.sp,
                                                 fontWeight = FontWeight.SemiBold,
                                                 color = cs.onPrimary,
                                             ),
@@ -976,7 +968,7 @@ fun ScheduleScreen(cfg: Config) {
                             "撞到相邻块就停在它的边界上，不会吞掉它）。直接上下滑只滚动，不改数据；",
                     ) +
                     Loc.t("灰色的星期已经过去。"),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = cs.onSurfaceVariant,
             )
@@ -1033,14 +1025,14 @@ fun ScheduleScreen(cfg: Config) {
             }
             Text(
                 capHint,
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 lineHeight = 15.sp,
                 color = cs.onSurfaceVariant,
             )
             Text(
                 Loc.t("只作用于这套方案的默认值：之后新框选 / 新点选的时段沿用这套时长，")
                     + Loc.t("已经排好的时段保持原样（它们各自记着自己的节奏）。要统一改，用下面的按钮。"),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = cs.onSurfaceVariant,
             )
             Spacer(Modifier.height(2.dp))
@@ -1060,7 +1052,7 @@ fun ScheduleScreen(cfg: Config) {
                     if (it.inBreak) Loc.t("休息中") else Loc.t("专注中")
                 } ?: Loc.t("未在时段内")) +
                 if (LockEngine.isLockActive(cfg, LocalDateTime.now())) Loc.t("（锁机生效）") else "",
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             color = cs.onSurfaceVariant,
         )
         Spacer(Modifier.height(6.dp))
@@ -1212,7 +1204,7 @@ private fun PickChip(text: String, on: Boolean, enabled: Boolean = true, onClick
             .background(
                 if (on) cs.primary.copy(alpha = if (enabled) 1f else 0.45f)
                 else cs.surfaceVariant.copy(alpha = if (enabled) 1f else 0.45f),
-                RoundedCornerShape(999.dp),
+                RoundedCornerShape(KofRadius.pill),
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),

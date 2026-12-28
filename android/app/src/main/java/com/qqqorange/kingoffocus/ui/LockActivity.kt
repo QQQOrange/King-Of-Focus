@@ -62,7 +62,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.qqqorange.kingoffocus.core.GuardEngine
 import com.qqqorange.kingoffocus.core.LockEngine
 import com.qqqorange.kingoffocus.core.SleepEngine
-import com.qqqorange.kingoffocus.data.AppInfo
 import com.qqqorange.kingoffocus.data.DistractStore
 import com.qqqorange.kingoffocus.data.StakeStore
 import com.qqqorange.kingoffocus.data.Store
@@ -127,7 +126,7 @@ class LockActivity : ComponentActivity() {
         setContent {
             KofTheme {
                 Box(Modifier.fillMaxSize()) {
-                Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF12151B)) {
+                Surface(modifier = Modifier.fillMaxSize(), color = LockPalette.bg) {
                     when {
                         kind == KIND_END -> LockEndScreen(
                             title = title.ifBlank { Loc.t("锁机结束") },
@@ -239,16 +238,16 @@ private fun LockEndScreen(title: String, body: String, onDone: () -> Unit) {
             Modifier.fillMaxWidth().padding(horizontal = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text("✓", fontSize = 40.sp, color = Color(0xFF34C759))
+            Text("✓", fontSize = 40.sp, color = LockPalette.success)
             Spacer(Modifier.height(12.dp))
-            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFFF2F4F8))
+            Text(title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = LockPalette.text)
             Spacer(Modifier.height(8.dp))
             Text(
                 body,
                 fontSize = 13.sp,
                 lineHeight = 20.sp,
                 textAlign = TextAlign.Center,
-                color = Color(0xFFA8B0BE),
+                color = LockPalette.textSecondary,
             )
             Spacer(Modifier.height(22.dp))
             Button(onClick = onDone, colors = ButtonDefaults.buttonColors()) {
@@ -307,27 +306,27 @@ private fun DistractOverlay(kind: String) {
                         goalText = goal
                         goalOpen = true
                     },
-                shape = RoundedCornerShape(999.dp),
+                shape = RoundedCornerShape(KofRadius.pill),
                 color = Color.White.copy(alpha = if (goal.isBlank()) 0.06f else 0.10f),
             ) {
                 Text(
                     if (goal.isBlank()) Loc.t("＋ 写这一段的目标") else Loc.p("Goal: $goal", "目标：$goal"),
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
                     fontSize = 12.sp,
-                    color = if (goal.isBlank()) Color(0xFFB9C0CC) else Color(0xFFEDEFF5),
+                    color = if (goal.isBlank()) LockPalette.placeholder else LockPalette.textSoft,
                 )
             }
         }
         Surface(
             modifier = Modifier.align(align).clickable { open = true },
-            shape = RoundedCornerShape(999.dp),
+            shape = RoundedCornerShape(KofRadius.pill),
             color = Color.White.copy(alpha = 0.10f),
         ) {
             Text(
                 Loc.t("＋ 记一笔"),
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 fontSize = 13.sp,
-                color = Color(0xFFEDEFF5),
+                color = LockPalette.textSoft,
             )
         }
     }
@@ -472,7 +471,7 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             if (sleep) Loc.t("睡眠中") else Loc.t("锁机中"),
             fontSize = 30.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFFF2F4F8),
+            color = LockPalette.text,
         )
         Spacer(Modifier.height(6.dp))
         Text(
@@ -484,9 +483,9 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = when {
-                sleep -> Color(0xFF9C8CFF)
-                strict -> Color(0xFFFF8A65)
-                else -> Color(0xFF7FB4FF)
+                sleep -> LockPalette.sleep
+                strict -> LockPalette.strict
+                else -> LockPalette.accent
             },
         )
         Spacer(Modifier.height(8.dp))
@@ -498,7 +497,7 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             },
             fontSize = 13.sp,
             textAlign = TextAlign.Center,
-            color = Color(0xFF9AA4B2),
+            color = LockPalette.textSecondary,
         )
         Spacer(Modifier.height(26.dp))
         Text(
@@ -509,14 +508,14 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             },
             fontSize = 46.sp,
             fontWeight = FontWeight.SemiBold,
-            color = Color(0xFFF7C948),
+            color = LockPalette.gold,
         )
-        Text(if (sleep) Loc.t("距离起床") else Loc.t("本段剩余"), fontSize = 12.sp, color = Color(0xFF9AA4B2))
+        Text(if (sleep) Loc.t("距离起床") else Loc.t("本段剩余"), fontSize = 12.sp, color = LockPalette.textSecondary)
         Spacer(Modifier.height(22.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(Loc.t("积分 "), fontSize = 13.sp, color = Color(0xFF9AA4B2))
-            Text("${cfg.points}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF2F4F8))
-            Text(Loc.t(" 分"), fontSize = 13.sp, color = Color(0xFF9AA4B2))
+            Text(Loc.t("积分 "), fontSize = 13.sp, color = LockPalette.textSecondary)
+            Text("${cfg.points}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = LockPalette.text)
+            Text(Loc.t(" 分"), fontSize = 13.sp, color = LockPalette.textSecondary)
         }
         // 质押：押一笔，跑完退回来（一次没被打断还加一点）。
         // 放在积分下面而不是藏进设置，是因为"押了没押"必须在锁机这一屏就能看见——
@@ -527,8 +526,8 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             if (sn.amount > 0) {
                 Text(
                     Loc.p("Staked ${sn.amount} pts · returns ${sn.amount + sn.bonus}", "已押 ${sn.amount} 分 · 跑完退 ${sn.amount + sn.bonus}"),
-                    fontSize = 11.5.sp,
-                    color = Color(0xFFF7C948),
+                    fontSize = 12.sp,
+                    color = LockPalette.gold,
                 )
             } else {
                 OutlinedButton(
@@ -542,11 +541,11 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
                             toast(ctx, Loc.p("Staked ${ok.amount} pts: returns ${ok.amount + sn.bonus}", "已押 ${ok.amount} 分：跑完退 ${ok.amount + sn.bonus}"))
                         }
                     },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFCFE3FF)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = LockPalette.accentSoft),
                 ) {
                     Text(
                         Loc.p("Stake ${sn.unit} pts · returns ${sn.unit + sn.bonus}", "押 ${sn.unit} 分 · 跑完退 ${sn.unit + sn.bonus}"),
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -556,7 +555,7 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             Text(
                 Loc.p("Paused (${LockEngine.pauseLeftSeconds(cfg, now) / 60} min left); it locks again automatically", "已暂停（还剩 ${LockEngine.pauseLeftSeconds(cfg, now) / 60} 分钟），到点会自动重新锁机"),
                 fontSize = 11.sp,
-                color = Color(0xFF7FB4FF),
+                color = LockPalette.accent,
             )
         }
         Spacer(Modifier.height(24.dp))
@@ -590,8 +589,8 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2A3240),
-                    contentColor = Color(0xFFF2F4F8),
+                    containerColor = LockPalette.surfaceHigh,
+                    contentColor = LockPalette.text,
                 ),
             ) {
                 Text(
@@ -621,7 +620,7 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
                 if (!done) { done = true; onDone() }
             },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFCFE3FF)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = LockPalette.accentSoft),
         ) { Text(Loc.p("Pause lock · ${price.cost} pts / ${price.minutes} min", "暂停锁机 · ${price.cost} 分 / ${price.minutes} 分钟")) }
 
         Spacer(Modifier.height(10.dp))
@@ -644,8 +643,8 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
             },
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF2A3240),
-                contentColor = Color(0xFFF2F4F8),
+                containerColor = LockPalette.surfaceHigh,
+                contentColor = LockPalette.text,
             ),
         ) { Text(Loc.p("Stop lock · $stopCost pts", "停止锁机 · $stopCost 分")) }
         }
@@ -693,14 +692,14 @@ private fun LockScreen(kind: String, onDone: () -> Unit) {
                     Loc.t("缺 Shizuku：只能靠无障碍把设置页按回去；这一页之外没有别的锁")
                 },
                 fontSize = 11.sp,
-                color = Color(0xFF5A6472),
+                color = LockPalette.textDisabled,
                 textAlign = TextAlign.Center,
             )
         } else {
             Text(
                 if (sleep) Loc.t("长按这行可紧急解除（不计分，仅限急事）") else Loc.t("长按这行可强制解除（不计分，仅限紧急）"),
                 fontSize = 11.sp,
-                color = Color(0xFF5A6472),
+                color = LockPalette.textDisabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .pointerInput(sleep) {
@@ -744,12 +743,12 @@ private fun WhitelistEntry(count: Int, onClick: () -> Unit) {
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth().height(46.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = Color(0xFFCFE3FF),
-            disabledContentColor = Color(0xFF5A6472),
+            contentColor = LockPalette.accentSoft,
+            disabledContentColor = LockPalette.textDisabled,
         ),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(KofRadius.panel),
     ) {
         // 2×2 圆点：不引 material-icons（那会给包体加一个图标库，只为一个按钮不值）
         Canvas(Modifier.size(16.dp)) {
@@ -761,7 +760,7 @@ private fun WhitelistEntry(count: Int, onClick: () -> Unit) {
             for (i in 0..1) {
                 for (j in 0..1) {
                     drawCircle(
-                        color = if (enabled) Color(0xFFCFE3FF) else Color(0xFF5A6472),
+                        color = if (enabled) LockPalette.accentSoft else LockPalette.textDisabled,
                         radius = r,
                         center = androidx.compose.ui.geometry.Offset(
                             x0 + r + i * step,
@@ -772,12 +771,12 @@ private fun WhitelistEntry(count: Int, onClick: () -> Unit) {
             }
         }
         Spacer(Modifier.width(10.dp))
-        Text(Loc.t(Loc.p("Whitelisted apps", "白名单应用")), fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+        Text(Loc.t(Loc.p("Whitelisted apps", "白名单应用")), fontSize = 14.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         Text(
             if (enabled) Loc.p("$count ›", "$count 个 ›") else Loc.t("暂无"),
             fontSize = 12.sp,
-            color = if (enabled) Color(0xFF7FB4FF) else Color(0xFF5A6472),
+            color = if (enabled) LockPalette.accent else LockPalette.textDisabled,
         )
     }
 }
@@ -802,33 +801,33 @@ private fun WhitelistDialog(
         Column(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
-                .background(Color(0xFF151A22), RoundedCornerShape(18.dp))
-                .padding(horizontal = 16.dp, vertical = 16.dp),
+                .padding(horizontal = 20.dp)
+                .background(LockPalette.surface, RoundedCornerShape(KofRadius.card))
+                .padding(horizontal = 18.dp, vertical = 18.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         Loc.t("白名单应用"),
-                        fontSize = 16.sp,
+                        fontSize = KofType.title,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFFF2F4F8),
+                        color = LockPalette.text,
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
                         if (items.isEmpty()) Loc.t("还没有任何应用在白名单里")
                         else Loc.p("${items.size} in total · tap one to open", "共 ${items.size} 个 · 点一个直接打开"),
-                        fontSize = 11.sp,
-                        color = Color(0xFF9AA4B2),
+                        fontSize = KofType.sub,
+                        color = LockPalette.textSecondary,
                     )
                 }
             }
             Spacer(Modifier.height(10.dp))
             Text(
                 Loc.t("只读：要增删白名单应用，请到「自律规则」里改；自律时段内那边也是只读的。"),
-                fontSize = 10.5.sp,
-                lineHeight = 15.sp,
-                color = Color(0xFF7C8798),
+                fontSize = KofType.sub,
+                lineHeight = 16.sp,
+                color = LockPalette.textMuted,
             )
             Spacer(Modifier.height(12.dp))
 
@@ -839,14 +838,14 @@ private fun WhitelistDialog(
                     Modifier.fillMaxWidth().padding(vertical = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(Loc.t("白名单是空的"), fontSize = 13.sp, color = Color(0xFFE6EAF2))
+                    Text(Loc.t("白名单是空的"), fontSize = 13.sp, color = LockPalette.textSoft)
                     Spacer(Modifier.height(6.dp))
                     Text(
                         Loc.t("去「自律规则」建一条白名单规则，把锁机时允许用的应用加进去。"),
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
                         textAlign = TextAlign.Center,
-                        color = Color(0xFF9AA4B2),
+                        color = LockPalette.textSecondary,
                     )
                 }
             } else {
@@ -860,8 +859,8 @@ private fun WhitelistDialog(
                             Column(
                                 Modifier
                                     .background(
-                                        if (a.canLaunch) Color(0xFF1B2029) else Color(0xFF171B22),
-                                        RoundedCornerShape(12.dp),
+                                        if (a.canLaunch) LockPalette.surfaceAlt else LockPalette.surfaceDim,
+                                        RoundedCornerShape(KofRadius.panel),
                                     )
                                     .padding(vertical = 10.dp, horizontal = 6.dp)
                                     .pointerInput(a.pkg, a.canLaunch) {
@@ -872,14 +871,14 @@ private fun WhitelistDialog(
                                 Box(
                                     Modifier
                                         .size(34.dp)
-                                        .background(Color(0xFF2A3240), CircleShape),
+                                        .background(LockPalette.surfaceHigh, CircleShape),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
                                         a.label.take(1),
                                         fontSize = 15.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (a.canLaunch) Color(0xFFCFE3FF) else Color(0xFF7C8798),
+                                        color = if (a.canLaunch) LockPalette.accentSoft else LockPalette.textMuted,
                                     )
                                 }
                                 Spacer(Modifier.height(6.dp))
@@ -887,13 +886,13 @@ private fun WhitelistDialog(
                                     a.label,
                                     fontSize = 11.sp,
                                     maxLines = 1,
-                                    color = if (a.canLaunch) Color(0xFFE6EAF2) else Color(0xFF8A94A4),
+                                    color = if (a.canLaunch) LockPalette.textSoft else LockPalette.textSecondary,
                                 )
                                 if (!a.canLaunch) {
                                     Text(
                                         Loc.t("不可启动"),
                                         fontSize = 9.sp,
-                                        color = Color(0xFF7C8798),
+                                        color = LockPalette.textMuted,
                                     )
                                 }
                             }
@@ -905,7 +904,7 @@ private fun WhitelistDialog(
             OutlinedButton(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFCFE3FF)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LockPalette.accentSoft),
             ) { Text(Loc.t("关闭")) }
         }
     }
@@ -957,7 +956,7 @@ private fun PageScreen(left: Int, rule: String, onHome: () -> Unit) {
     val goal = segInfo.first
     val blocks = segInfo.second
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp),
+        Modifier.fillMaxSize().padding(horizontal = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -965,35 +964,35 @@ private fun PageScreen(left: Int, rule: String, onHome: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             Loc.t("这个应用现在不能用"),
-            fontSize = 22.sp,
+            fontSize = KofType.hero,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFFF2F4F8),
+            color = LockPalette.text,
             textAlign = TextAlign.Center,
         )
         if (rule.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
-            Text(Loc.p("Matched rule “$rule”", "命中规则「$rule」"), fontSize = 12.sp, color = Color(0xFF9AA4B2))
+            Text(Loc.p("Matched rule “$rule”", "命中规则「$rule」"), fontSize = KofType.label, color = LockPalette.textSecondary)
         }
         // 被打断的次数就摆在被拦下的这一页：数字本身比"请专注"更有说服力，
         // 而且它和时段结束时的汇总、周复盘的账本是同一个来源，不会被质疑"哪来的数"。
         if (blocks > 0) {
             Spacer(Modifier.height(8.dp))
-            Text(Loc.p("Interrupted $blocks× this block", "这一节第 $blocks 次被打断"), fontSize = 12.sp, color = Color(0xFFE8A9A0))
+            Text(Loc.p("Interrupted $blocks× this block", "这一节第 $blocks 次被打断"), fontSize = KofType.label, color = LockPalette.danger)
         }
         // 替代动作：把"那我该做什么"直接写在页面上
         Spacer(Modifier.height(16.dp))
         if (goal.isNotBlank()) {
             Text(
                 Loc.t("这一段要做的是"),
-                fontSize = 11.sp,
-                color = Color(0xFF7C8798),
+                fontSize = KofType.label,
+                color = LockPalette.textMuted,
             )
             Spacer(Modifier.height(4.dp))
             Text(
                 goal,
-                fontSize = 15.sp,
+                fontSize = KofType.titleSm,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFF2F4F8),
+                color = LockPalette.text,
                 textAlign = TextAlign.Center,
             )
         } else {
@@ -1010,8 +1009,8 @@ private fun PageScreen(left: Int, rule: String, onHome: () -> Unit) {
                         onHome()
                     }
                 },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFF9AA4B2)),
-            ) { Text(Loc.t("这一段还没写目标"), fontSize = 11.sp) }
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = LockPalette.textSecondary),
+            ) { Text(Loc.t("这一段还没写目标"), fontSize = KofType.label) }
         }
         Spacer(Modifier.height(20.dp))
         Row(verticalAlignment = Alignment.Bottom) {
@@ -1019,27 +1018,27 @@ private fun PageScreen(left: Int, rule: String, onHome: () -> Unit) {
                 "$left",
                 fontSize = 44.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFF7C948),
+                color = LockPalette.gold,
             )
-            Text(Loc.t(" 秒后返回桌面"), fontSize = 12.sp, color = Color(0xFF9AA4B2))
+            Text(Loc.t(" 秒后返回桌面"), fontSize = KofType.label, color = LockPalette.textSecondary)
         }
         Spacer(Modifier.height(6.dp))
         Text(
             Loc.t("整机没有被锁：桌面和其它应用都能正常用。"),
-            fontSize = 11.sp,
-            color = Color(0xFF7C8798),
+            fontSize = KofType.sub,
+            color = LockPalette.textMuted,
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(22.dp))
         OutlinedButton(
             onClick = onHome,
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFCFE3FF)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = LockPalette.accentSoft),
         ) { Text(Loc.t("立即返回桌面")) }
     }
 }
 
-/** 倒计时格式：不足一小时显示 mm:ss，超过就 h:mm:ss *//** 倒计时格式：不足一小时显示 mm:ss，超过就 h:mm:ss */
+/** 倒计时格式：不足一小时显示 mm:ss，超过就 h:mm:ss */
 private fun fmtLeft(seconds: Long): String {
     val s = seconds.coerceAtLeast(0)
     val m = s / 60

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 主界面：Compose 接管全部绘制，这里只给一个不闪白的基础主题 -->
+    <!-- 主界面：Compose 接管全部绘制，这里只给一个和界面同色的底，避免冷启动闪屏。
+         状态栏/导航栏随 enableEdgeToEdge 透明，图标明暗由系统按明暗模式切换。 -->
     <style name="Theme.Kof" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/background_dark</item>
+        <item name="android:windowBackground">@color/kof_window_bg</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>

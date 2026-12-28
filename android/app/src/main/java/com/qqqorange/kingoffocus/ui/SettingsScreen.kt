@@ -1,16 +1,13 @@
 package com.qqqorange.kingoffocus.ui
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,7 +36,6 @@ import com.qqqorange.kingoffocus.core.LockEngine
 import com.qqqorange.kingoffocus.core.SleepEngine
 import com.qqqorange.kingoffocus.core.StrictBlocker
 import com.qqqorange.kingoffocus.core.StrictFlow
-import com.qqqorange.kingoffocus.data.CloudCfg
 import com.qqqorange.kingoffocus.data.CloudSync
 import com.qqqorange.kingoffocus.data.Config
 import com.qqqorange.kingoffocus.data.SleepSegment
@@ -54,7 +50,6 @@ import com.qqqorange.kingoffocus.toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -91,13 +86,7 @@ fun SettingsScreen(
     /** 选中的"分区恢复"目标；null = 没选（弹窗关着） */
     var resetPick by remember { mutableStateOf<ResetSection?>(null) }
 
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
+    ScreenColumn {
         PageHeader(Loc.t("设置"), Loc.t("所有改动即时保存，不需要点确定"))
 
         // ---------------- 通知 ----------------
@@ -210,24 +199,27 @@ fun SettingsScreen(
                 // 三步确认的"当前第几步"：只是对话框的序号，**不进配置**。
                 // 所以任何一步取消都没有中间态可以残留（0 = 没在进行）。
                 var strictStep by remember { mutableStateOf(StrictFlow.IDLE) }
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModeButton(Loc.t("温和模式"), !strict, Modifier.weight(1f)) {
-                        if (!LockEngine.canSwitchMode(cfg, java.time.LocalDateTime.now())) {
-                            toast(ctx, Loc.t("强制锁机进行中，不能切回温和模式；等这一段结束再改"))
+                Segmented(
+                    options = listOf(false to Loc.t("温和模式"), true to Loc.t("强制模式")),
+                    selected = strict,
+                    onSelect = { on ->
+                        if (on == strict) return@Segmented
+                        if (!on) {
+                            if (!LockEngine.canSwitchMode(cfg, java.time.LocalDateTime.now())) {
+                                toast(ctx, Loc.t("强制锁机进行中，不能切回温和模式；等这一段结束再改"))
+                            } else {
+                                Store.update { it.copy(lock = it.lock.copy(mode = LockEngine.MODE_GENTLE)) }
+                            }
                         } else {
-                            Store.update { it.copy(lock = it.lock.copy(mode = LockEngine.MODE_GENTLE)) }
+                            // 一点就开太轻了：先走三道确认，最后一步才写配置
+                            strictStep = 1
                         }
-                    }
-                    ModeButton(Loc.t("强制模式"), strict, Modifier.weight(1f)) {
-                        if (strict) return@ModeButton
-                        // 一点就开太轻了：先走三道确认，最后一步才写配置
-                        strictStep = 1
-                    }
-                }
+                    },
+                )
                 Text(
                     if (strict) Loc.t("强制模式：暂停与提前结束一律不生效，必须完整走完这一段。")
                     else Loc.t("温和模式：可以花积分暂停（到点自动恢复）或提前结束这一段。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (!strict) {
@@ -245,17 +237,14 @@ fun SettingsScreen(
                 //
                 // 两种模式互斥，不是叠加：整机锁 = 除白名单外全盖住；
                 // 只按规则 = 有白名单就"只允许名单内"，只有黑名单就"只禁黑名单"。
-                Text(Loc.t("锁机期间的限制范围"), fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ModeButton(Loc.t("整机锁"), cfg.lock.scope != "rules", Modifier.weight(1f)) {
-                        Store.update { it.copy(lock = it.lock.copy(scope = "all")) }
-                    }
-                    ModeButton(Loc.t("只按规则"), cfg.lock.scope == "rules", Modifier.weight(1f)) {
-                        Store.update { it.copy(lock = it.lock.copy(scope = "rules")) }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
+                Text(Loc.t("锁机期间的限制范围"), fontSize = KofType.bodySm, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                Segmented(
+                    options = listOf("all" to Loc.t("整机锁"), "rules" to Loc.t("只按规则")),
+                    selected = if (cfg.lock.scope == "rules") "rules" else "all",
+                    onSelect = { v -> Store.update { it.copy(lock = it.lock.copy(scope = v)) } },
+                )
+                Spacer(Modifier.height(6.dp))
                 // 允许名单只有一份：白名单规则。这里只读展示，改的地方在「规则」页。
                 val allowList = GuardEngine.allowedPackages(cfg)
                 val hasWhite = GuardEngine.hasWhitelistRule(cfg)
@@ -275,7 +264,7 @@ fun SettingsScreen(
                             Loc.t("只按规则，但一条启用的规则都没有，等于锁机不拦任何应用。") +
                                 Loc.t("先去「规则」页建一条。")
                     },
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = if (cfg.lock.scope == "rules" && !hasWhite && !hasBlack) {
                         MaterialTheme.colorScheme.error
@@ -292,24 +281,23 @@ fun SettingsScreen(
                     if (cfg.lock.beforeMin == 0) Loc.t("0 = 不提前提醒，到点直接锁。")
                     else Loc.p("One reminder ${cfg.lock.beforeMin} min before a lock starts (once per lock).", "锁机开始前 ${cfg.lock.beforeMin} 分钟提醒一次（每次锁机只提醒一次）。")
                         + Loc.t("整机锁会打断导航、付款码这类事，留点收尾时间。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 Spacer(Modifier.height(8.dp))
-                Text(Loc.t("结束时提醒"), fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("none" to Loc.t("不提醒"), "notify" to Loc.t("通知"), "dialog" to Loc.t("弹窗"), "both" to Loc.t("两者")).forEach { (k, label) ->
-                        Box(Modifier.weight(1f)) {
-                            ModeButton(label, cfg.lock.endNotice == k, Modifier.fillMaxWidth()) {
-                                Store.update { it.copy(lock = it.lock.copy(endNotice = k)) }
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
+                Text(Loc.t("结束时提醒"), fontSize = KofType.bodySm, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(6.dp))
+                Segmented(
+                    options = listOf(
+                        "none" to Loc.t("不提醒"), "notify" to Loc.t("通知"),
+                        "dialog" to Loc.t("弹窗"), "both" to Loc.t("两者"),
+                    ),
+                    selected = cfg.lock.endNotice,
+                    onSelect = { k -> Store.update { it.copy(lock = it.lock.copy(endNotice = k)) } },
+                )
+                Spacer(Modifier.height(6.dp))
                 val canDialog = canShowDialog(ctx)
                 Text(
                     when {
@@ -323,7 +311,7 @@ fun SettingsScreen(
                         )
                         else -> Loc.t("结束时盖一页「锁机结束」，10 秒后自己退场，点一下就关。")
                     },
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = if (!canDialog && cfg.lock.endNotice != "notify" && cfg.lock.endNotice != "none") {
                         MaterialTheme.colorScheme.error
@@ -415,7 +403,7 @@ fun SettingsScreen(
                 Text(
                     Loc.t("睡眠期间一定锁机（不给关）。可以用下面的积分解锁换一小段，")
                         + Loc.t("比如起夜看时间——那是有代价、有上限、到点自动收回的。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     lineHeight = 15.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -455,7 +443,7 @@ fun SettingsScreen(
                 Text(
                     if (cfg.sleep.unlockPrice == 0) Loc.t("价格 0 = 睡眠时段不开放积分解锁。")
                     else Loc.p("One unlock costs ${SleepEngine.unlockPrice(cfg)} points.", "解锁一次要 ${SleepEngine.unlockPrice(cfg)} 分。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -478,7 +466,8 @@ fun SettingsScreen(
                 Modifier
                     .fillMaxWidth()
                     .clickable { onOpenDistract() }
-                    .padding(vertical = 8.dp),
+                    .heightIn(min = 48.dp)
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -490,7 +479,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("›", fontSize = KofType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HLine()
             ToggleRow(
@@ -506,7 +495,7 @@ fun SettingsScreen(
         SectionTitle(Loc.t("每周复盘"))
         Panel {
             Row(
-                Modifier.fillMaxWidth().clickable { onOpenReview() }.padding(vertical = 8.dp),
+                Modifier.fillMaxWidth().clickable { onOpenReview() }.heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -517,7 +506,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("›", fontSize = KofType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -527,7 +516,7 @@ fun SettingsScreen(
             Row(
                 Modifier.fillMaxWidth().clickable {
                     Store.update { it.copy(onboarded = false) }
-                }.padding(vertical = 8.dp),
+                }.heightIn(min = 48.dp).padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -538,7 +527,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Text("›", fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("›", fontSize = KofType.hero, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
@@ -581,7 +570,7 @@ fun SettingsScreen(
                 }
                 Text(
                     Loc.t("和桌面端同一个默认值 400 天：更久的数据才能回答「去年这个时候我在干什么」。"),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -637,7 +626,7 @@ fun SettingsScreen(
             Text(
                 Loc.t("桌面版的「结束进程 / 关机 / 全局热键 / 网页拦截」在 Android 上不可实现，")
                     + Loc.t("这里用「时段 + 番茄 + 前台检测 + 锁机」做等价的自律闭环。"),
-                fontSize = 10.5.sp,
+                fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -694,17 +683,6 @@ fun SettingsScreen(
 }
 
 
-
-@Composable
-private fun ModeButton(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    if (selected) {
-        androidx.compose.material3.Button(onClick = onClick, modifier = modifier) {
-            Text(label, fontSize = 12.sp)
-        }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier) { Text(label, fontSize = 12.sp) }
-    }
-}
 
 @Composable
 private fun SleepSegRow(
@@ -1076,7 +1054,7 @@ private fun CloudSection(cfg: Config) {
             }
 
             Spacer(Modifier.height(10.dp))
-            Text(Loc.t("云端备份"), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+            Text(Loc.t("云端备份"), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             // 主按钮是「立即同步」（谁新用谁，和桌面端一样），
             // 上传 / 恢复各留一个明确入口，不用先刷新列表再猜哪行是恢复。
@@ -1103,7 +1081,7 @@ private fun CloudSection(cfg: Config) {
                 if (entries.isEmpty()) {
                     Text(
                         Loc.t("云端还没有备份。点「上传本机」传一份，桌面端在「备份 → 云端」里就能看到它。"),
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         lineHeight = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1134,7 +1112,7 @@ private fun CloudSection(cfg: Config) {
                                 )
                                 Text(
                                     e.name + if (e.size > 0) " · ${e.size / 1024} KB" else "",
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -1166,7 +1144,7 @@ private fun CloudSection(cfg: Config) {
                 Text(
                     Loc.t("上次成功：") + SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US)
                         .format(Date(cfg.cloud.lastSync * 1000)),
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1190,7 +1168,7 @@ private fun CloudSection(cfg: Config) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         "${e.sourceLabel} · ${e.timeLabel}" + if (e.auto) Loc.t("（自动备份）") else "",
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
@@ -1273,7 +1251,7 @@ private fun KeepAliveSection(cfg: Config) {
     Panel {
         Text(
             KeepAlive.healthLine(ctx, cfg),
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             color = if (running || !should) MaterialTheme.colorScheme.onSurface
             else MaterialTheme.colorScheme.error,
         )
@@ -1281,7 +1259,7 @@ private fun KeepAliveSection(cfg: Config) {
         Text(
             Loc.t("自律与统计都靠一个常驻前台服务。它被系统清掉时，时段不再判定、规则不再拦截、")
                 + Loc.t("统计也不再记录——所以下面这些项缺一不可。"),
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
             lineHeight = 15.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -1308,28 +1286,28 @@ private fun KeepAliveSection(cfg: Config) {
                     Spacer(Modifier.width(7.dp))
                     Text(
                         item.title,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
                     )
                     Text(
                         if (item.ok) Loc.t("已就绪") else Loc.t("缺失"),
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         color = if (item.ok) MaterialTheme.colorScheme.onSurfaceVariant
                         else MaterialTheme.colorScheme.error,
                     )
                 }
                 if (expanded) {
                     Spacer(Modifier.height(5.dp))
-                    Text(Loc.t("用途：") + item.purpose, fontSize = 10.5.sp, lineHeight = 15.sp)
+                    Text(Loc.t("用途：") + item.purpose, fontSize = 11.sp, lineHeight = 15.sp)
                     Text(
                         Loc.t("申请时机：") + item.whenAsk,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         lineHeight = 15.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         Loc.t("缺失影响：") + item.impact,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         lineHeight = 15.sp,
                         color = MaterialTheme.colorScheme.error,
                     )
@@ -1343,7 +1321,7 @@ private fun KeepAliveSection(cfg: Config) {
                                 item.action?.let { runCatching { ctx.startActivity(it) } }
                                 toast(ctx, Loc.t("按提示开启后回到本页，状态会自动刷新"))
                             },
-                        ) { Text(Loc.t("去开启"), fontSize = 11.5.sp) }
+                        ) { Text(Loc.t("去开启"), fontSize = 12.sp) }
                     }
                 }
             }

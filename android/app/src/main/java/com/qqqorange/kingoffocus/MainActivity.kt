@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.provider.Settings as SysSettings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,33 +22,17 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,41 +42,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
-import com.qqqorange.kingoffocus.core.Caps
 import com.qqqorange.kingoffocus.core.KeepAlive
 import com.qqqorange.kingoffocus.core.UsageAccess
 import com.qqqorange.kingoffocus.core.UpdateClient
 import com.qqqorange.kingoffocus.core.Updater
 import com.qqqorange.kingoffocus.core.UpdateHub
-import com.qqqorange.kingoffocus.core.StrictBlocker
-import com.qqqorange.kingoffocus.core.GuardEngine
-import com.qqqorange.kingoffocus.core.GuardLevel
 import com.qqqorange.kingoffocus.core.LockEngine
 import com.qqqorange.kingoffocus.core.ShizukuBridge
-import com.qqqorange.kingoffocus.service.KofAccessibility
-import com.qqqorange.kingoffocus.core.ScheduleEngine
 import com.qqqorange.kingoffocus.data.Config
 import com.qqqorange.kingoffocus.data.Store
 import com.qqqorange.kingoffocus.service.GuardService
 import com.qqqorange.kingoffocus.ui.KofTheme
 import com.qqqorange.kingoffocus.ui.Loc
 import com.qqqorange.kingoffocus.ui.LockActivity
-import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Store.init(this)
         // 锁机期间打开本应用 = 直接进遮罩。
@@ -453,23 +429,13 @@ internal fun UpdateSection(cfg: Config) {
     }
 
     // 自动检查开关
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(Loc.t("自动检查更新"))
-            Text(
-                Loc.t("打开应用时检查一次（最多每 ") + cfg.update.intervalHours +
-                    Loc.t(" 小时一次）。只检查，不会自己装。"),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(
-            checked = cfg.update.autoCheck,
-            onCheckedChange = { v ->
-                Store.update { it.copy(update = it.update.copy(autoCheck = v)) }
-            },
-        )
-    }
+    com.qqqorange.kingoffocus.ui.ToggleRow(
+        title = Loc.t("自动检查更新"),
+        sub = Loc.t("打开应用时检查一次（最多每 ") + cfg.update.intervalHours +
+            Loc.t(" 小时一次）。只检查，不会自己装。"),
+        checked = cfg.update.autoCheck,
+        onChange = { v -> Store.update { it.copy(update = it.update.copy(autoCheck = v)) } },
+    )
     com.qqqorange.kingoffocus.ui.Stepper(Loc.t("检查间隔"), cfg.update.intervalHours, 1, 168, Loc.t(" 小时")) { v ->
         Store.update { it.copy(update = it.update.copy(intervalHours = v)) }
     }
@@ -506,7 +472,7 @@ internal fun UpdateSection(cfg: Config) {
         } else {
             Loc.t("选填。匿名调用每小时只有 60 次，共用网络时很容易被用光；填了是每小时 5000 次。")
         },
-        fontSize = 10.5.sp,
+        fontSize = 11.sp,
         lineHeight = 15.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -538,7 +504,7 @@ internal fun UpdateSection(cfg: Config) {
                 toast(ctx, Loc.t("令牌已保存（只在本机）"))
             },
             enabled = tokenDraft.isNotBlank(),
-        ) { Text(Loc.t("保存令牌"), fontSize = 12.5.sp) }
+        ) { Text(Loc.t("保存令牌"), fontSize = 13.sp) }
         OutlinedButton(
             onClick = {
                 Store.update { it.copy(update = it.update.copy(token = "")) }
@@ -546,7 +512,7 @@ internal fun UpdateSection(cfg: Config) {
                 toast(ctx, Loc.t("令牌已清除，回到匿名调用（每小时 60 次）"))
             },
             enabled = hasToken,
-        ) { Text(Loc.t("清除"), fontSize = 12.5.sp) }
+        ) { Text(Loc.t("清除"), fontSize = 13.sp) }
         TextButton(onClick = {
             runCatching {
                 ctx.startActivity(
@@ -560,7 +526,7 @@ internal fun UpdateSection(cfg: Config) {
                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }
-        }) { Text(Loc.t("怎么获取？"), fontSize = 12.5.sp) }
+        }) { Text(Loc.t("怎么获取？"), fontSize = 13.sp) }
     }
     Text(
         if (cfg.update.quotaLimit > 0) {
@@ -568,7 +534,7 @@ internal fun UpdateSection(cfg: Config) {
         } else {
             Loc.t("API 配额：还没查过（检查一次更新就会一并查询）")
         },
-        fontSize = 10.5.sp,
+        fontSize = 11.sp,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
@@ -614,8 +580,8 @@ internal fun UpdateSection(cfg: Config) {
         )
 
         // ---- 有新版本 ----
-        else -> Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        else -> com.qqqorange.kingoffocus.ui.Panel {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(Loc.p("New version available: v${r.latest}", "发现新版本 v${r.latest}"), fontWeight = FontWeight.SemiBold)
                 Text(
                     r.file + " · " + if (r.size > 0) "${r.size / 1024 / 1024} MB" else Loc.t("大小未知") +
@@ -708,67 +674,6 @@ internal fun appVersion(ctx: Context): String = runCatching {
 private fun defaultBackupName(): String =
     "kof-backup-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US)
         .format(java.util.Date()) + ".kofbak"
-
-// ---------------------------------------------------------------- 小部件
-
-@Composable
-private fun SectionTitle(text: String) {
-    Spacer(Modifier.height(6.dp))
-    Text(
-        text,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-}
-
-@Composable
-private fun PermRow(title: String, sub: String, ok: Boolean, onFix: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            Modifier
-                .size(8.dp)
-                .padding(0.dp),
-        ) {
-            Surface(
-                color = if (ok) Color(0xFF3FBF7F) else MaterialTheme.colorScheme.secondary,
-                shape = CircleShape,
-                modifier = Modifier.size(8.dp),
-            ) {}
-        }
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Text(sub, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (ok) {
-            Text(Loc.t("已授予"), fontSize = 12.sp, color = Color(0xFF3FBF7F))
-        } else {
-            TextButton(onClick = onFix) { Text(Loc.t("去授予")) }
-        }
-    }
-}
-
-/** 二选一的模式按钮：选中的是实心，未选中的是描边 */
-@Composable
-private fun RowScope.ModeChoice(label: String, selected: Boolean, onClick: () -> Unit) {
-    if (selected) {
-        Button(onClick = onClick, modifier = Modifier.weight(1f)) { Text(label) }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = Modifier.weight(1f)) { Text(label) }
-    }
-}
-
-@Composable
-private fun Stepper(label: String, value: Int, min: Int, max: Int, unit: String, onChange: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f))
-        TextButton(onClick = { onChange((value - 1).coerceAtLeast(min)) }, enabled = value > min) { Text("−") }
-        Text("$value$unit", fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.width(64.dp))
-        TextButton(onClick = { onChange((value + 1).coerceAtMost(max)) }, enabled = value < max) { Text("+") }
-    }
-}
 
 internal fun notificationsAllowed(ctx: Context): Boolean {
     if (Build.VERSION.SDK_INT >= 33) {
